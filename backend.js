@@ -10,8 +10,8 @@ const L = (ar, en) => ({ar, en});
 const MSG = {
   camera: L("تعذّر فتح الكاميرا (قد تكون مستخدمة في برنامج آخر أو غير موصولة)",
             "Could not open the camera (in use by another program, or not connected)"),
-  denied: L("لم يُسمح للصفحة باستخدام الكاميرا. اسمح لها من إعدادات المتصفح ثم أعد تشغيل المصدر.",
-            "The page was not allowed to use the camera. Allow it in the browser settings, then start the source again."),
+  denied: L("لم يُسمح للصفحة باستخدام الكاميرا. اسمح لها من إعدادات المتصفح (في سفاري على الآيباد: زر aA بجانب الرابط ثم إعدادات موقع الويب ثم الكاميرا)، ثم حدّث الصفحة وشغّل المصدر.",
+            "The page was not allowed to use the camera. Allow it in the browser settings (Safari on iPad: the aA button by the address, then Website Settings, then Camera), then reload and start the source."),
   tap: L("المتصفح أوقف التشغيل التلقائي (قد يكون وضع توفير الطاقة مفعّلاً). المس الصفحة لبدء التشغيل.",
          "The browser blocked autoplay (Low Power Mode may be on). Tap the page to start playback."),
   https: L("الكاميرا تعمل فقط عند فتح الصفحة من رابط آمن (https).",
@@ -55,6 +55,11 @@ function installClient(B) {
   document.addEventListener("click", e => {
     const a = e.target.closest && e.target.closest('a[href="/api/log.csv"]');
     if (a) { e.preventDefault(); B.downloadLog(); }
+    // سفاري يطلب إذن الكاميرا من لمسة المستخدم نفسها، والطلب هنا يمر بالمحطة أولاً فتضيع اللمسة:
+    // يُفتح البث فور الضغط على «بحث» أو «تشغيل المصدر» ويستلمه المصدر بعدها
+    const b = e.target.closest && e.target.closest("#applySrc, #scanCams");
+    const cam = document.querySelector('.seg[data-group=src] button[data-v=camera]');
+    if (b && cam && cam.classList.contains("on")) B.primeCamera();
   }, true);
 }
 
@@ -126,6 +131,9 @@ function createBackend() {
     if (path === "/api/info") return json({edition: "web"});
     if (path === "/api/version") return json({stamp: "web"});
     if (path === "/api/cameras") {
+      // بعد الإذن فقط يعرض المتصفح كل الكاميرات (الأمامية والخلفية)
+      const p = await takePrimed();
+      if (p) { try { (await p).getTracks().forEach(t => t.stop()); } catch (e) { /* يظهر الرفض عند التشغيل */ } }
       const n = await countCams();
       const busy = T && T.settings.source.kind === "camera" ? [+T.settings.source.value] : [];
       return json({cameras: [...new Set([...Array(n).keys(), ...busy])].sort((a, b) => a - b)});
@@ -163,6 +171,19 @@ function createBackend() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return 0;
     try { return Math.max(1, (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput").length); }
     catch (e) { return 1; }
+  }
+  let primed = null;                       // {p: وعد البث, t: وقت الطلب}
+  function primeCamera() {
+    if (primed || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    const p = navigator.mediaDevices.getUserMedia({video: {width: {ideal: 1280}, height: {ideal: 720}}, audio: false});
+    p.catch(() => {});
+    primed = {p, t: performance.now()};
+  }
+  async function takePrimed() {          // البث المفتوح من لمسة المستخدم إن كان حديثاً
+    const pr = primed; primed = null;
+    if (!pr) return null;
+    if (performance.now() - pr.t > 20000) { pr.p.then(st => st.getTracks().forEach(t => t.stop()), () => {}); return null; }
+    return pr.p;
   }
   function srcError(msg) { worker.postMessage({type: "srcerr", ar: msg ? msg.ar : "", en: msg ? msg.en : ""}); }
   function closeSource() {
@@ -215,15 +236,27 @@ function createBackend() {
         await play(v, g);
       } else if (s.kind === "camera") {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { srcError(MSG.https); return; }
+        const denied = e => e && (e.name === "NotAllowedError" || e.name === "SecurityError");
+        const deniedMsg = e => ({ar: MSG.denied.ar + ` (${e.name})`, en: MSG.denied.en + ` (${e.name})`});
+        let st = null;
+        const p = await takePrimed();
+        if (p) {
+          try { st = await p; } catch (e) { if (denied(e)) { srcError(deniedMsg(e)); return; } }
+        }
         const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
         const d = devs[+s.value];
-        const c = {width: {ideal: 1280}, height: {ideal: 720}};
-        if (d && d.deviceId) c.deviceId = {exact: d.deviceId};
-        let st;
-        try { st = await navigator.mediaDevices.getUserMedia({video: c, audio: false}); }
-        catch (e) {
-          if (e && (e.name === "NotAllowedError" || e.name === "SecurityError")) { srcError(MSG.denied); return; }
-          throw e;
+        if (st && d && d.deviceId) {             // كاميرا غير المطلوبة: تُغلق ويُطلب المختار
+          const got = st.getVideoTracks()[0].getSettings().deviceId;
+          if (got && got !== d.deviceId) { st.getTracks().forEach(t => t.stop()); st = null; }
+        }
+        if (!st) {
+          const c = {width: {ideal: 1280}, height: {ideal: 720}};
+          if (d && d.deviceId) c.deviceId = {exact: d.deviceId};
+          try { st = await navigator.mediaDevices.getUserMedia({video: c, audio: false}); }
+          catch (e) {
+            if (denied(e)) { srcError(deniedMsg(e)); return; }
+            throw e;
+          }
         }
         if (g !== gen) { st.getTracks().forEach(t => t.stop()); return; }
         stream = st;
@@ -306,7 +339,7 @@ function createBackend() {
   }
 
   return {
-    request, downloadLog,
+    request, downloadLog, primeCamera,
     listen: l => { listeners.add(l); if (tJson && l.onmessage) setTimeout(() => l.onmessage && l.onmessage({data: tJson}), 0); },
     unlisten: l => listeners.delete(l),
     ready: () => started,
