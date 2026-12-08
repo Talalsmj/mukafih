@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="logo.png">
+<script src="backend.js"></script>
+<title>Mukafih Ground Test Station</title>
+<link href="fonts/fonts.css" rel="stylesheet">
+<style>
+:root{
+  --bg:#0e0e0f;
+  --red:#d6202a; --red-rgb:214,32,42;            /* أحمر شعار مكافح (مفتوح قليلاً للخلفية الداكنة) */
+  --crim:#7e0c11; --crim-rgb:126,12,17;          /* أحمر الشعار الأصلي */
+  --sil:#e4e6ea; --sil-rgb:228,230,234;          /* الرمادي الفاتح */
+  --amb:#e5a13a; --amb-rgb:229,161,58;           /* للتنبيهات فقط */
+  --green:#5cc285;
+  --w:#ffffff; --w2:rgba(255,255,255,.78); --w3:rgba(255,255,255,.54); --w4:rgba(255,255,255,.32);
+  --glass:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.022) 60%,rgba(255,255,255,.04));
+  --edge:rgba(255,255,255,.12); --hair:rgba(255,255,255,.08);
+  --inset:rgba(0,0,0,.34);
+  --r:16px;
+  --f:'Readex Pro','Segoe UI',Tahoma,sans-serif;
+  --mono:"Cascadia Mono",Consolas,monospace;
+  --numf:"Segoe UI Variable Display","Segoe UI",Tahoma,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--w);font-family:var(--f)}
+body{overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+.num{font-family:var(--numf);font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+.mono{font-family:var(--mono)}
+
+/* ---------- color field + frost (from the report) ---------- */
+.field{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.blob{position:absolute;border-radius:50%;filter:blur(90px)}
+.b1{width:48vw;height:48vw;top:-24vw;right:-14vw;background:rgba(var(--crim-rgb),.42)}
+.b2{width:34vw;height:34vw;top:38vh;left:-16vw;background:rgba(255,255,255,.025)}
+.b3{width:46vw;height:38vw;bottom:-28vw;right:22vw;background:rgba(var(--crim-rgb),.22)}
+.b4{width:26vw;height:26vw;top:52vh;right:-10vw;background:rgba(var(--red-rgb),.05)}
+.frost{position:fixed;inset:0;z-index:1;opacity:.06;mix-blend-mode:overlay;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.app{position:relative;z-index:2;height:100%;display:flex;flex-direction:column}
+
+.glass{position:relative;background:var(--glass);border:1px solid var(--edge);border-radius:var(--r);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 6px 18px rgba(0,0,0,.25);
+  -webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%)}
+.glass::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.06),transparent 30%)}
+
+/* ---------- header ---------- */
+header.top{margin:12px 14px 0;height:58px;display:flex;align-items:center;gap:14px;padding:0 14px;flex:none}
+.brand{display:flex;align-items:center;gap:11px;min-width:230px}
+.orb{width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 35% 30%,#ff6b72,var(--red) 55%,var(--crim));
+  box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+.logo{display:none;height:36px;width:auto;max-width:150px;object-fit:contain;flex:none}
+.orb svg{width:16px;height:16px}
+.brand b{font-size:17px;font-weight:600;display:block;line-height:1.2}
+.brand span{color:var(--w3);font-size:12px}
+.statepill{margin-inline:auto;display:flex;align-items:center;justify-content:center;gap:10px;width:230px;flex:none;padding:6px 16px 6px 14px;border-radius:999px;font-weight:600;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);transition:all .3s}
+.statepill i{width:8px;height:8px;border-radius:50%;background:var(--w3)}
+.statepill small{color:var(--w3);font-weight:400;font-family:var(--mono);font-size:11.5px}
+.chips{display:flex;gap:8px;align-items:center}
+.chip{display:flex;gap:6px;align-items:center;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--hair);
+  font-size:12px;color:var(--w3);white-space:nowrap}
+.chip b{color:var(--w);font-weight:500}
+#fps{min-width:46px;text-align:end} #rate,#lat{min-width:50px;text-align:end;display:inline-block}
+#srcLbl{max-width:210px;overflow:hidden;text-overflow:ellipsis}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--w4);flex:none}
+.dot.ok{background:var(--green);box-shadow:0 0 8px var(--green)} .dot.bad{background:var(--red);box-shadow:0 0 9px rgba(var(--red-rgb),.9)}
+.dot.warn{background:var(--amb)}
+.iconbtn{width:36px;height:36px;border-radius:50%;border:1px solid var(--hair);background:rgba(255,255,255,.06);display:grid;place-items:center;font-size:13px;font-weight:600}
+.iconbtn:hover{border-color:rgba(var(--red-rgb),.6);background:rgba(var(--red-rgb),.12)}
+.iconbtn svg{width:17px;height:17px}
+.iconbtn.on{border-color:rgba(var(--red-rgb),.8);background:rgba(var(--red-rgb),.25);box-shadow:0 0 12px -2px rgba(var(--red-rgb),.8)}
+
+/* ---------- layout ---------- */
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:14px;padding:14px}
+.col{display:flex;flex-direction:column;gap:14px;min-height:0}
+.side{overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent;padding:2px}
+.card{padding:14px}
+.card>*{position:relative;z-index:1}
+.card h3{margin:0 0 12px;font-size:13px;font-weight:500;color:var(--w2);display:flex;align-items:center;gap:8px}
+.card h3:before{content:'';width:0;height:0;flex:none;border-inline:5px solid transparent;border-bottom:9px solid var(--red)}
+.card h3 .grow{flex:1;height:1px;background:linear-gradient(to left,rgba(255,255,255,.18),transparent)}
+[dir=ltr] .card h3 .grow{background:linear-gradient(to right,rgba(255,255,255,.18),transparent)}
+.card h3 em{font-style:normal;color:var(--w4);font-weight:400;font-size:11.5px}
+
+/* ---------- view tabs ---------- */
+.tabs{display:flex;align-items:center;gap:12px;flex:none;margin-bottom:-4px}
+.tabset{display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--hair)}
+.tabset button{display:flex;align-items:center;gap:8px;border:0;background:transparent;color:var(--w3);padding:7px 16px;border-radius:999px;font-size:13px}
+.tabset button svg{width:16px;height:16px}
+.tabset button:not(.on):hover{color:var(--w)}
+.tabset button.on{background:linear-gradient(160deg,rgba(var(--red-rgb),.8),rgba(var(--crim-rgb),.7));color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.tabset .live2{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);display:none}
+.srcinfo{margin-inline-start:auto;font-size:12px;color:var(--w3);display:flex;gap:12px;align-items:center;white-space:nowrap;overflow:hidden}
+.srcinfo b{color:var(--w2);font-weight:500;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- video ---------- */
+.stage{flex:1;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:0;background:rgba(0,0,0,.55)}
+.stage img{max-width:100%;max-height:100%;display:block;position:relative;z-index:1}
+.stage canvas{position:absolute;pointer-events:none;z-index:2}
+.twinframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:none;z-index:1;border-radius:inherit;background:#0e0e0f}
+.stage.room .twinframe{display:block}
+.stage.room #cam{position:absolute;z-index:6;inset-inline-start:12px;bottom:12px;width:auto;height:auto;max-width:min(26%,340px);max-height:40%;border-radius:12px;
+  box-shadow:0 0 0 1px rgba(255,255,255,.25),0 12px 30px rgba(0,0,0,.6);cursor:zoom-in}
+.stage.room canvas#ov{z-index:7}
+.stage.room .ov,.stage.room .vrbar,.stage.room .credit,.stage.room .nosignal{display:none!important}
+.ov{position:absolute;display:flex;gap:8px;z-index:3;top:12px}
+.ov.s{inset-inline-start:12px} .ov.e{inset-inline-end:12px}
+.pillg{padding:5px 12px;border-radius:999px;background:rgba(14,14,15,.62);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(10px);
+  font-size:12px;display:flex;gap:7px;align-items:center;color:var(--w2)}
+.live{color:#fff;font-weight:500}.live .dot{background:var(--red);box-shadow:0 0 9px var(--red);animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.vrbar{position:absolute;z-index:3;bottom:12px;inset-inline-start:12px;display:none;gap:6px;align-items:center;padding:5px;border-radius:999px;
+  background:rgba(14,14,15,.66);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(10px)}
+.vrbar button{border:0;background:rgba(255,255,255,.08);border-radius:999px;padding:5px 11px;font-size:12px;color:var(--w)}
+.vrbar button:hover{background:rgba(255,255,255,.14)}
+.vrbar button.on{background:linear-gradient(160deg,rgba(var(--red-rgb),.7),rgba(var(--red-rgb),.35))}
+.vrbar .hd{font-size:12px;color:var(--sil);padding:0 6px;min-width:58px;text-align:center}
+.credit{position:absolute;z-index:3;bottom:12px;inset-inline-end:12px;display:none;flex-direction:column;gap:1px;max-width:46%;
+  padding:6px 11px;border-radius:10px;background:rgba(14,14,15,.62);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(10px);line-height:1.45}
+.credit b{font-size:11.5px;font-weight:500;color:var(--w2)}
+.credit span{font-size:10.5px;color:var(--w4);direction:ltr;unicode-bidi:isolate}
+.check2{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--w2);margin:4px 0 10px;cursor:pointer}
+.check2 input{accent-color:var(--red);width:16px;height:16px}
+.nosignal{position:absolute;inset:0;z-index:3;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--w2);text-align:center;padding:40px;line-height:1.8}
+.nosignal b{color:var(--w);font-size:18px;font-weight:600}
+
+.below{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;height:240px;flex:none}
+.explain{font-size:15px;line-height:1.8;height:5.4em;overflow:hidden;color:var(--w)}
+.steps{display:flex;gap:6px;margin-bottom:14px}
+.step{flex:1;padding:7px 6px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);text-align:center;font-size:12px;color:var(--w3);
+  transition:all .25s;line-height:1.3}
+.step small{display:block;font-family:var(--mono);font-size:9.5px;opacity:.7}
+.step.on{color:#fff;background:linear-gradient(160deg,rgba(var(--c),.55),rgba(var(--c),.18));border-color:rgba(var(--c),.75);box-shadow:0 0 18px -4px rgba(var(--c),.8)}
+.step.past{color:var(--w2)}
+.alertbar{display:none;margin-top:10px;padding:8px 13px;border-radius:12px;background:rgba(var(--red-rgb),.2);border:1px solid rgba(var(--red-rgb),.55);color:#ffd0d8;font-size:13px}
+.confirm{height:4px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:12px}
+.confirm div{height:100%;width:0;background:linear-gradient(90deg,var(--sil),var(--red));transition:width .15s}
+[dir=rtl] .confirm div{background:linear-gradient(270deg,var(--sil),var(--red))}
+canvas.chart{width:100%;height:176px;display:block}
+.legend{display:flex;gap:12px;font-size:11px;color:var(--w3);font-weight:400}
+.legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-inline-end:5px;vertical-align:middle}
+
+/* ---------- command ---------- */
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.metric{background:var(--inset);border:1px solid var(--hair);border-radius:12px;padding:10px 11px 9px}
+.metric label{font-size:11.5px;color:var(--w3);display:block}
+.metric .v{font-size:25px;font-weight:600;margin-top:2px;line-height:1.15}
+.metric .v .num{display:inline-block;min-width:2.9em;text-align:right}
+.metric .v small{font-size:11px;color:var(--w3);font-weight:400;margin-inline-start:3px}
+.metric .dir{font-size:12px;color:var(--sil);margin-top:2px;min-height:16px}
+.bar{position:relative;height:5px;border-radius:4px;background:rgba(255,255,255,.08);margin-top:8px;overflow:hidden}
+.bar div{position:absolute;top:0;bottom:0;background:linear-gradient(90deg,var(--crim),var(--red));border-radius:4px;transition:all .12s}
+.bar:after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:rgba(255,255,255,.3)}
+.droprow{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--inset);border:1px solid var(--hair)}
+.droprow .lbl{flex:1;font-size:13px}
+.droprow .lbl small{display:block;color:var(--w3);font-size:11.5px;margin-top:2px;line-height:1.6;height:3.2em;overflow:hidden}
+.balls{display:flex;gap:7px}
+.balls i{width:15px;height:15px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a90,var(--red) 55%,var(--crim));
+  box-shadow:0 0 0 1.5px rgba(255,255,255,.85),0 0 10px rgba(var(--red-rgb),.45)}
+.balls i.used{background:rgba(255,255,255,.08);box-shadow:0 0 0 1px rgba(255,255,255,.18)}
+.dropflash{animation:flash 1.2s}
+@keyframes flash{0%,40%{background:rgba(var(--red-rgb),.45)}100%{background:var(--inset)}}
+
+.viz{display:grid;grid-template-columns:1fr 112px;gap:10px}
+canvas#radar{width:100%;height:220px;display:block;border-radius:12px;background:var(--inset);border:1px solid var(--hair)}
+.sticks{display:flex;flex-direction:column;gap:8px}
+.stick{flex:1;background:var(--inset);border:1px solid var(--hair);border-radius:12px;padding:6px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.stick canvas{width:76px;height:76px}
+.stick span{font-size:10.5px;color:var(--w3);text-align:center;line-height:1.35}
+
+/* ---------- checks ---------- */
+.check{display:flex;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px solid var(--hair);font-size:13px}
+.check:last-child{border:0}
+.check .n{flex:1}
+.check .n small{display:block;color:var(--w3);font-size:11px;margin-top:1px;line-height:1.5}
+.check .c{font-size:11.5px;display:flex;gap:8px}
+.check .c b{font-weight:500}
+.okc{color:var(--green)} .badc{color:#ff7d93}
+.summary{font-size:11.5px;padding:3px 10px;border-radius:999px;background:rgba(125,217,87,.14);border:1px solid rgba(125,217,87,.35);color:#c7f2b4;font-weight:400}
+.summary.badbg{background:rgba(var(--red-rgb),.2);border-color:rgba(var(--red-rgb),.55);color:#ffd0d8}
+
+/* ---------- mavlink ---------- */
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
+.kv div{background:var(--inset);border:1px solid var(--hair);border-radius:10px;padding:6px 9px}
+.kv label{display:block;font-size:10.5px;color:var(--w4);font-family:var(--mono)}
+.kv b{font-size:13.5px;font-weight:500}
+.hex{direction:ltr;text-align:left;font-size:11.3px;line-height:1.7;color:var(--w2);background:rgba(8,9,12,.55);border:1px solid var(--hair);border-radius:12px;padding:9px 11px;word-break:break-all}
+.hex .h{color:var(--sil)} .hex .p{color:#ffb3c0} .hex .k{color:var(--w4)}
+.note{font-size:11.5px;color:var(--w3);margin-top:8px;line-height:1.7}
+.events{font-size:12.5px;max-height:150px;overflow:auto}
+.events div{display:flex;gap:10px;padding:4px 0;color:var(--w2)}
+.events div b{color:var(--w4);font-weight:400;font-family:var(--mono);font-size:11.5px}
+
+/* ---------- drawer ---------- */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:.2s;z-index:9}
+.drawer{position:fixed;top:12px;bottom:12px;inset-inline-end:12px;width:430px;z-index:10;display:flex;flex-direction:column;
+  background:linear-gradient(145deg,rgba(34,34,36,.9),rgba(14,14,15,.95));transition:transform .28s ease;transform:translateX(-110%)}
+[dir=ltr] .drawer{transform:translateX(110%)}
+.open .scrim{opacity:1;pointer-events:auto} .open .drawer{transform:none!important}
+.drawer .dh{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--hair);position:relative;z-index:1}
+.drawer .dh b{font-weight:600}
+.dbody{flex:1;overflow-y:auto;overflow-x:hidden;padding:16px 18px;display:flex;flex-direction:column;gap:20px;position:relative;z-index:1}
+.sec h4{margin:0 0 10px;font-size:13.5px;font-weight:500;display:flex;align-items:center;gap:8px}
+.sec h4:before{content:'';width:0;height:0;flex:none;border-inline:5px solid transparent;border-bottom:9px solid var(--red)}
+.seg{display:flex;background:rgba(0,0,0,.28);border:1px solid var(--hair);border-radius:999px;padding:3px;gap:3px;margin-bottom:10px}
+.seg button{flex:1;border:0;background:transparent;padding:7px 4px;border-radius:999px;color:var(--w3);font-size:12.5px}
+.seg button.on{background:linear-gradient(160deg,rgba(var(--red-rgb),.6),rgba(var(--red-rgb),.25));color:#fff;box-shadow:inset 0 0 0 1px rgba(var(--red-rgb),.8)}
+.fieldset{display:flex;flex-direction:column;gap:5px;margin-bottom:10px;font-size:12.5px;color:var(--w3)}
+.fieldset input,.fieldset select{background:rgba(0,0,0,.3);border:1px solid var(--edge);border-radius:10px;padding:8px 11px;color:var(--w);font:inherit;font-size:13.5px}
+.fieldset select option{background:#1c1c1e}
+.fieldset input:focus,.fieldset select:focus{outline:none;border-color:var(--red)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.fieldset input,.fieldset select{min-width:0;width:100%}
+.hint{font-size:12px;color:var(--w3);line-height:1.75}
+.hint code{background:rgba(0,0,0,.35);padding:1px 6px;border-radius:5px;color:var(--w);direction:ltr;unicode-bidi:isolate;font-size:11.5px;font-family:var(--mono)}
+.btn{border:1px solid var(--edge);background:rgba(255,255,255,.07);padding:8px 15px;border-radius:999px;font-size:13px;text-decoration:none;color:var(--w);display:inline-block}
+.btn:hover{border-color:rgba(var(--red-rgb),.7)}
+.btn.primary{background:linear-gradient(160deg,#e0323b,#8f1117);border-color:rgba(255,255,255,.2);color:#fff;font-weight:500;box-shadow:0 6px 18px -6px rgba(var(--red-rgb),.8)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.pane{display:none}.pane.on{display:block}
+input[type=range]{accent-color:var(--red)}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(30px);opacity:0;padding:10px 18px;font-size:13.5px;transition:.25s;z-index:20;border-radius:999px}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.demo .seg[data-group=det],.demo [data-pane="det:yolo"],.demo [data-pane="det:external"]{display:none!important}
+@media (max-width:1250px){main{grid-template-columns:1fr}.side{overflow:visible}body{overflow:auto}.app{height:auto}.stage{min-height:420px}}
+/* الآيباد بالطول والجوال: الشريط العلوي يلتف حتى لا تخرج الأزرار عن الشاشة */
+@media (max-width:1300px){header.top{height:auto;flex-wrap:wrap;row-gap:10px;padding:10px 14px}
+  .chips{flex-wrap:wrap;margin-inline-start:auto;justify-content:flex-end}
+  .statepill{order:3;width:100%;margin:0}}
+@media (max-width:1250px){main{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.brand{min-width:0}.chips{width:100%;justify-content:center}
+  header.top{margin:8px 8px 0}main{padding:8px;gap:10px}
+  .tabs{flex-wrap:wrap;row-gap:8px}.srcinfo{width:100%;margin:0}.tabset button{padding:7px 12px}
+  .below{grid-template-columns:minmax(0,1fr);height:auto}.below .card{min-height:230px}
+  .drawer{width:auto;inset-inline-start:8px;inset-inline-end:8px;top:8px;bottom:8px}}
+.web .seg[data-group=src] button[data-v=url]{display:none!important}
+.stage #cam{max-width:100%;max-height:100%;display:block;position:relative;z-index:1;pointer-events:auto}
+</style>
+</head>
+<body>
+<div class="field"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div></div>
+<div class="frost"></div>
+
+<div class="app">
+<header class="top glass">
+  <div class="brand">
+    <div class="orb"><svg viewBox="0 0 32 32"><path fill="#b81d3b" d="M16 3c1 5 7 8 7 15a7 7 0 0 1-14 0c0-3 1.5-5 3-6.5.3 2 1.2 3.4 2.6 4C13 10 14.5 6 16 3z"/></svg></div>
+    <img class="logo" src="logo.png" alt="مكافح" onload="this.previousElementSibling.remove();this.style.display='block'" onerror="this.remove()">
+    <div><b data-i="brand">مكافح</b><span data-i="subtitle">محطة الاختبار الأرضي</span></div>
+  </div>
+  <div class="statepill" id="statepill"><i></i><span id="stateName"></span><small id="stateCode"></small></div>
+  <div class="chips">
+    <div class="chip"><span class="dot" id="srcDot"></span><span id="srcLbl"></span><b class="num" id="fps">–</b></div>
+    <div class="chip"><span data-i="cmds">الأوامر</span> <b class="num" id="rate">–</b></div>
+    <div class="chip"><span data-i="latency">الاستجابة</span> <b class="num" id="lat">–</b></div>
+    <button class="iconbtn" id="langBtn" title="Language / اللغة">EN</button>
+    <button class="iconbtn" id="openSettings" data-it="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <button class="iconbtn" id="resetBtn" data-it="reset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+    <button class="iconbtn" id="quitBtn" data-it="quit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg></button>
+  </div>
+</header>
+
+<main>
+  <section class="col">
+    <div class="tabs">
+      <div class="tabset" id="viewTabs">
+        <button data-view="cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg><span data-i="tabCam">الكاميرا</span></button>
+        <button data-view="room"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5"/><path d="M12 12v10"/></svg><span data-i="tabRoom">الغرفة الافتراضية</span><i class="live2" id="roomLive"></i></button>
+      </div>
+      <div class="srcinfo" id="srcInfo"></div>
+    </div>
+    <div class="stage glass" id="stage">
+      <iframe id="twinFrame" class="twinframe" title="3D"></iframe>
+      <canvas id="cam"></canvas>
+      <canvas id="ov"></canvas>
+      <div class="ov s"><div class="pillg live"><span class="dot"></span><span data-i="live">مباشر</span></div></div>
+      <div class="ov e"><div class="pillg" id="moving" style="display:none;color:var(--amb)" data-i="moving">الكاميرا تتحرك: الوميض أقل موثوقية</div></div>
+      <div class="vrbar" id="vrbar">
+        <span class="pillg" style="border:0;background:none;padding:0 6px" data-i="vrTag">360°</span>
+        <button onclick="view(-30)">⟲ 30°</button><span class="hd num" id="vrYaw">0°</span><button onclick="view(30)">30° ⟳</button>
+        <button id="vrLoop" onclick="toggleLoop()"></button>
+      </div>
+      <div class="credit" id="credit"><b data-i="ytNote">مقطع من يوتيوب لتدريب النموذج واختباره</b><span id="creditCh"></span></div>
+      <div class="nosignal" id="nosignal"><b data-i="noimg">لا توجد صورة</b><span id="srcErr"></span><button class="btn" onclick="openDrawer()" data-i="pickSource">اختيار مصدر آخر</button></div>
+    </div>
+    <div class="below">
+      <div class="card glass">
+        <h3><span data-i="decision">قرار المتحكم</span><span class="grow"></span><em id="detKind"></em></h3>
+        <div class="steps" id="steps"></div>
+        <div class="explain" id="explain"></div>
+        <div class="confirm"><div id="confirm"></div></div>
+        <div class="alertbar" id="alertbar"></div>
+      </div>
+      <div class="card glass">
+        <h3><span data-i="last15">آخر 15 ثانية</span><span class="grow"></span>
+          <span class="legend"><span><i style="background:var(--red)"></i><span data-i="lgFire">مكان النار °</span></span><span><i style="background:var(--sil)"></i><span data-i="lgYaw">أمر الدوران °/ث</span></span><span><i style="background:var(--green)"></i><span data-i="lgFwd">التقدم ×10</span></span></span></h3>
+        <canvas class="chart" id="chart"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <aside class="col side">
+    <div class="card glass">
+      <h3><span data-i="cmdTitle">الأمر المرسل للدرون</span><span class="grow"></span><em data-i="bodyFrame">إطار الجسم</em></h3>
+      <div class="metrics">
+        <div class="metric"><label data-i="yaw">الدوران</label><div class="v"><span class="num" id="mYaw">0</span><small data-i="degs">°/ث</small></div><div class="dir" id="dYaw"></div><div class="bar"><div id="bYaw"></div></div></div>
+        <div class="metric"><label data-i="fwd">التقدم</label><div class="v"><span class="num" id="mFwd">0</span><small data-i="mps">م/ث</small></div><div class="dir" id="dFwd"></div><div class="bar"><div id="bFwd"></div></div></div>
+        <div class="metric"><label data-i="climb">الصعود</label><div class="v"><span class="num" id="mClb">0</span><small data-i="mps">م/ث</small></div><div class="dir" id="dClb"></div><div class="bar"><div id="bClb"></div></div></div>
+      </div>
+      <div class="droprow" id="droprow">
+        <div class="lbl"><span data-i="drop">الإسقاط</span><small id="dropTxt"></small></div>
+        <div class="balls" id="balls"></div>
+      </div>
+    </div>
+
+    <div class="card glass">
+      <h3><span data-i="topView">من فوق</span><span class="grow"></span><em data-i="sticksT">عصا التحكم المكافئة</em></h3>
+      <div class="viz">
+        <canvas id="radar"></canvas>
+        <div class="sticks">
+          <div class="stick"><canvas id="stL" width="152" height="152"></canvas><span data-i="stickL">يسار: صعود ↕ دوران ↔</span></div>
+          <div class="stick"><canvas id="stR" width="152" height="152"></canvas><span data-i="stickR">يمين: تقدم ↕ جانبي ↔</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card glass">
+      <h3><span data-i="checksT">التحقق من الأوامر</span><span class="grow"></span><span class="summary" id="chkSum"></span></h3>
+      <div id="checks"></div>
+    </div>
+
+    <div class="card glass">
+      <h3><span data-i="mavT">رسالة MAVLink الفعلية</span><span class="grow"></span><em class="num" id="mavMeta"></em></h3>
+      <div class="kv" id="kv"></div>
+      <div class="hex mono" id="hex"></div>
+      <div class="note"><span data-i="mavNote">هذه البايتات نفسها التي يرسلها Px4Vehicle.send لوحدة التحكم في الطيران (MAVLink 2، إطار LOCAL_NED، سرعات + سرعة دوران).</span>
+        <span style="color:var(--sil)">■</span> <span data-i="hdr">الترويسة</span> <span style="color:#ffb3c0">■</span> <span data-i="payload">البيانات</span></div>
+      <div id="dropMsg" class="note"></div>
+    </div>
+
+    <div class="card glass">
+      <h3><span data-i="logT">السجل</span><span class="grow"></span><a class="btn" style="padding:3px 11px;font-size:11.5px" href="/api/log.csv" data-i="dlCsv">تحميل CSV</a></h3>
+      <div class="events" id="events"></div>
+    </div>
+  </aside>
+</main>
+</div>
+
+<!-- ---------- settings drawer ---------- -->
+<div class="scrim" onclick="closeDrawer()"></div>
+<div class="drawer glass">
+  <div class="dh"><b data-i="settings">الإعدادات</b><button class="iconbtn" onclick="closeDrawer()">✕</button></div>
+  <div class="dbody">
+    <div class="sec">
+      <h4 data-i="srcT">مصدر الصورة</h4>
+      <div class="seg" data-group="src"><button data-v="camera" data-i="camera">كاميرا</button><button data-v="url" data-i="url">رابط بث</button><button data-v="file" data-i="file">ملف فيديو</button></div>
+      <div class="pane" data-pane="src:camera">
+        <div class="fieldset"><span data-i="camera">كاميرا</span><div class="row"><select id="camSel" style="flex:1"></select><button class="btn" id="scanCams" data-i="scan">بحث</button></div></div>
+      </div>
+      <div class="pane" data-pane="src:url">
+        <div class="fieldset"><span data-i="urlL">الرابط</span><input id="urlIn" class="num" placeholder="http://192.168.1.20:8080/video"></div>
+        <div class="hint" data-ih="urlHint"></div>
+      </div>
+      <div class="pane" data-pane="src:file">
+        <div class="fieldset"><span data-i="video">الفيديو</span><select id="vidSel"></select></div>
+        <label class="check2"><input type="checkbox" id="vrChk"><span data-i="vr360">فيديو 360° (VR)</span></label>
+        <div class="fieldset"><span data-i="startAt">البدء من (ثانية أو دقيقة:ثانية)</span><input id="startIn" class="num" placeholder="3:40"></div>
+        <div class="row"><label class="btn"><span data-i="upVid">رفع فيديو...</span><input type="file" id="vidUp" accept="video/*" hidden></label></div>
+        <div class="hint" style="margin-top:8px"><span data-i="loopHint"></span> <span data-i="vrHint"></span></div>
+      </div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" id="applySrc" data-i="startSrc">تشغيل المصدر</button></div>
+    </div>
+
+    <div class="sec">
+      <h4 data-i="detT">كاشف النار</h4>
+      <div class="seg" data-group="det"><button data-v="builtin" data-i="builtin">المدمج</button><button data-v="yolo" data-i="yolo">نموذج YOLO</button><button data-v="external" data-i="external">برنامج خارجي</button></div>
+      <div class="pane" data-pane="det:builtin">
+        <div class="fieldset"><span><span data-i="sens">الحساسية</span> <span class="num" id="sensV"></span></span><input type="range" id="sens" min="0" max="1" step="0.05"></div>
+        <div class="hint" data-i="builtinHint"></div>
+      </div>
+      <div class="pane" data-pane="det:yolo">
+        <div class="fieldset"><span data-i="weights">ملف الأوزان (.pt)</span><input id="ptIn" class="num" placeholder="C:\...\best.pt"></div>
+        <div class="row"><label class="btn"><span data-i="upPt">رفع ملف .pt...</span><input type="file" id="ptUp" accept=".pt" hidden></label></div>
+        <div class="hint" style="margin-top:8px" data-ih="yoloHint"></div>
+      </div>
+      <div class="pane" data-pane="det:external">
+        <div class="hint" data-ih="extHint"></div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h4 data-i="rangeT">الكاميرا وتقدير المسافة</h4>
+      <div class="seg" data-group="rng"><button data-v="size" data-i="bySize">من حجم النار</button><button data-v="geometry" data-i="byGeo">من الارتفاع والميلان</button></div>
+      <div class="grid2">
+        <div class="fieldset" data-pane="rng:size"><span data-i="fireW">عرض النار الحقيقي (م)</span><input id="fireW" type="number" step="0.05" class="num"></div>
+        <div class="fieldset"><span data-i="camH">ارتفاع الكاميرا (م)</span><input id="camH" type="number" step="0.1" class="num"></div>
+        <div class="fieldset"><span data-i="pitch">ميلان الكاميرا للأسفل (°)</span><input id="pitch" type="number" step="1" class="num"></div>
+        <div class="fieldset"><span data-i="hfov">زاوية الرؤية الأفقية (°)</span><input id="hfov" type="number" step="1" class="num"></div>
+      </div>
+      <div class="hint" data-i="rangeHint"></div>
+    </div>
+
+    <div class="row"><button class="btn primary" id="applySet" data-i="apply">تطبيق وإعادة المهمة</button></div>
+  </div>
+</div>
+<div class="toast glass" id="toast"></div>
+
+<script>
+// ---------------------------------------------------------------- i18n
+const I18N = {
+ ar:{brand:"مكافح",subtitle:"محطة الاختبار الأرضي",title:"محطة مكافح للاختبار الأرضي",cmds:"الأوامر",latency:"زمن الاستجابة",settings:"الإعدادات",reset:"إعادة المهمة",quit:"إيقاف المحطة",
+  live:"مباشر",moving:"الكاميرا تتحرك: الوميض أقل موثوقية",noimg:"لا توجد صورة",opening:"جارٍ فتح المصدر...",pickSource:"اختيار مصدر آخر",decision:"قرار المتحكم",last15:"آخر 15 ثانية",
+  lgFire:"مكان النار °",lgYaw:"أمر الدوران °/ث",lgFwd:"التقدم ×10",cmdTitle:"الأمر المرسل إلى المسيّرة",bodyFrame:"إطار الجسم",yaw:"الدوران",fwd:"التقدم",climb:"الصعود",degs:"°/ث",mps:"م/ث",
+  drop:"الإسقاط",topView:"منظر علوي",sticksT:"عصا التحكم المكافئة",stickL:"اليسرى: صعود ↕ دوران ↔",stickR:"اليمنى: تقدم ↕ حركة جانبية ↔",checksT:"التحقق من الأوامر",mavT:"رسالة MAVLink الفعلية",
+  mavNote:"هذه هي البايتات نفسها التي يرسلها Px4Vehicle.send إلى وحدة التحكم في الطيران (MAVLink 2، إطار LOCAL_NED، سرعات + سرعة دوران).",hdr:"الترويسة",payload:"البيانات",
+  logT:"السجل",dlCsv:"تحميل CSV",srcT:"مصدر الصورة",camera:"كاميرا",url:"رابط بث",file:"ملف فيديو",scan:"بحث",urlL:"الرابط",video:"الفيديو",upVid:"رفع مقطع فيديو...",loopHint:"يُعاد تشغيل المقطع تلقائياً عند انتهائه.",
+  startSrc:"تشغيل المصدر",detT:"كاشف النار",builtin:"المدمج",yolo:"نموذج YOLO",external:"برنامج خارجي",sens:"الحساسية",weights:"ملف الأوزان (.pt)",upPt:"رفع ملف .pt...",
+  rangeT:"الكاميرا وتقدير المسافة",bySize:"من حجم النار",byGeo:"من الارتفاع والميلان",fireW:"عرض النار الحقيقي (م)",camH:"ارتفاع الكاميرا (م)",pitch:"ميلان الكاميرا للأسفل (°)",hfov:"زاوية الرؤية الأفقية (°)",
+  apply:"تطبيق وإعادة المهمة",
+  urlHint:"كاميرا المسيّرة أو الهاتف: أي بث <code>rtsp://</code> أو <code>http://</code>. للهاتف يمكن استخدام تطبيق IP Webcam مثلاً، ويظهر الرابط في التطبيق منتهياً بـ <code>/video</code>. يجب أن يكون الجهازان على الشبكة نفسها.",
+  builtinHint:"يعتمد على لون النار وتراقص اللهب واستمرارها عبر عدة صور متتالية. يظهر الجسم البرتقالي الثابت «مشتبهاً به» بخط متقطع ولا يُعتمد.",
+  yoloHint:"يحتاج إلى <code>pip install ultralytics</code>. تُعتمد الفئات المسماة fire أو flame فقط.",
+  extHint:"يقرأ برنامج الكشف الخاص بالفريق الصورة من:<br><code>http://127.0.0.1:8090/cam.mjpg</code><br>ويرسل نتيجته بسطر واحد:<br><code>fire_link.send(w, h, [(x1, y1, x2, y2, conf), ...])</code><br>التفاصيل في ملف README.",
+  rangeHint:"عند الاختبار على الطاولة والكاميرا أفقية استخدم «من حجم النار». أما في الطيران فتُحسب المسافة من الارتفاع والميلان (ميلان كاميرا المسيّرة في الوثيقة 30°).",
+  detKinds:{builtin:"الكاشف المدمج",yolo:"نموذج YOLO",external:"كاشف خارجي (fire_link)"},
+  still:"ثابت",right:"↻ يميناً",left:"↺ يساراً",fwdW:"↑ للأمام",backW:"↓ للخلف",up:"صعود",down:"نزول",
+  dropApproach:(lead,d)=>`يكون الإسقاط على بعد <span class="num">${lead}</span> م قبل النار وبسرعة لا تقل عن <span class="num">0.4</span> م/ث. المسافة الآن <span class="num">${d}</span> م، والمسيّرة ثابتة.`,
+  dropSim:(lead,d,v)=>`في محاكاة الطيران تُسقط الكرة حين تبلغ المسافة <span class="num">${lead}</span> م (زمن السقوط × السرعة). المسافة الآن <span class="num">${d}</span> م بسرعة <span class="num">${v}</span> م/ث.`,
+  tabCam:"الكاميرا",tabRoom:"الغرفة الافتراضية",pipHint:"اضغط للرجوع إلى عرض الكاميرا",pipCap:"الكاميرا",sep:"، ",
+  dropReady:(b,t)=>`جاهز، الكرات المتبقية ${b} من ${t}`,
+  alertNoLink:"انقطع الكشف: المسيّرة ثابتة في مكانها",alertEsc:"نفدت الكرات والنار مستمرة",lastFail:"آخر فشل: ",
+  violations:n=>`${n} مخالفة`,allOk:n=>`${n} فحص سليم`,lastDrop:"آخر أمر إسقاط:",
+  fire:"نار",suspect:"مشتبه به",center:"في المنتصف",rightOf:"يمين",leftOf:"يسار",m:"م",turn:(d,v)=>`دوران ${d} ${v}°/ث`,fwdPill:v=>`تقدم ${v} م/ث`,release:"نقطة الإسقاط",
+  steps:{SEARCH:"بحث",TRACK:"تتبع",APPROACH:"اقتراب",RETREAT:"تراجع",VERIFY:"تحقق",DONE:"انطفاء"},
+  lost:"انقطع الاتصال بالمحطة. هل أُغلقت؟",searching:"جارٍ البحث...",camN:i=>`كاميرا ${i}`,def:" (الافتراضية)",noCams:"لا توجد كاميرات",noVids:"لا توجد مقاطع، ارفع مقطعاً",
+  uploading:n=>`جارٍ رفع ${n} ...`,uploaded:"تم الرفع",ptUploaded:"تم رفع النموذج",pickFirst:"اختر مصدراً أولاً",srcChanged:"تم تغيير المصدر",applied:"طُبّقت الإعدادات",
+  resetDone:"أُعيدت المهمة: 3 كرات",vr360:"فيديو 360° (VR)",startAt:"البدء من (ثانية أو دقيقة:ثانية)",vrTag:"360°",ytNote:"مقطع من يوتيوب لتدريب النموذج واختباره",
+  vrHint:"يُقتطع من فيديو 360° منظرُ كاميرا عادية، ويدير أمرُ الدوران الصادر من المتحكم هذا المنظرَ فعلياً داخل المشهد، فيظهر بوضوح هل تتجه المسيّرة نحو النار.",
+  loopOn:"المتحكم يدير الكاميرا",loopOff:"تدوير يدوي",quitQ:"إيقاف المحطة وإغلاق الكاميرا؟",stopped:"أُوقفت المحطة. لإعادة تشغيلها استخدم START.bat",stoppedDemo:"أُغلقت المحطة. لتشغيلها مرة أخرى افتح Mukafih من مجلد البرنامج.",stoppedWeb:"أُوقفت المحطة. لتشغيلها مرة أخرى حدّث الصفحة.",langBtn:"EN"},
+ en:{brand:"Mukafih",subtitle:"Ground test station",title:"Mukafih Ground Test Station",cmds:"Commands",latency:"Latency",settings:"Settings",reset:"Restart mission",quit:"Stop station",
+  live:"Live",moving:"Camera moving: flicker less reliable",noimg:"No image",opening:"Opening source...",pickSource:"Choose another source",decision:"Controller decision",last15:"Last 15 seconds",
+  lgFire:"Fire bearing °",lgYaw:"Yaw command °/s",lgFwd:"Forward ×10",cmdTitle:"Command sent to the drone",bodyFrame:"body frame",yaw:"Yaw",fwd:"Forward",climb:"Climb",degs:"°/s",mps:"m/s",
+  drop:"Drop",topView:"Top view",sticksT:"equivalent RC sticks",stickL:"Left: climb ↕ yaw ↔",stickR:"Right: forward ↕ lateral ↔",checksT:"Command verification",mavT:"Actual MAVLink message",
+  mavNote:"These are the exact bytes Px4Vehicle.send transmits to the flight controller (MAVLink 2, LOCAL_NED frame, velocities + yaw rate).",hdr:"header",payload:"payload",
+  logT:"Log",dlCsv:"Download CSV",srcT:"Image source",camera:"Camera",url:"Stream URL",file:"Video file",scan:"Scan",urlL:"URL",video:"Video",upVid:"Upload video...",loopHint:"Loops automatically when it ends.",
+  startSrc:"Start source",detT:"Fire detector",builtin:"Built-in",yolo:"YOLO model",external:"External program",sens:"Sensitivity",weights:"Weights file (.pt)",upPt:"Upload .pt file...",
+  rangeT:"Camera & range estimate",bySize:"From fire size",byGeo:"From height & tilt",fireW:"Real fire width (m)",camH:"Camera height (m)",pitch:"Camera down-tilt (°)",hfov:"Horizontal field of view (°)",
+  apply:"Apply & restart mission",
+  urlHint:"Drone or phone camera: any <code>rtsp://</code> or <code>http://</code> stream. For a phone, e.g. the IP Webcam app; the URL is shown in the app and ends in <code>/video</code>. Both devices on the same network.",
+  builtinHint:"Uses fire colour + flame flicker + persistence over several frames. A still orange object shows as a dashed “suspect” and is not used.",
+  yoloHint:"Needs <code>pip install ultralytics</code>. Only classes named fire or flame are used.",
+  extHint:"The team's detector reads the image from:<br><code>http://127.0.0.1:8090/cam.mjpg</code><br>and sends its result with one line:<br><code>fire_link.send(w, h, [(x1, y1, x2, y2, conf), ...])</code><br>Details in the README.",
+  rangeHint:"On a table with a level camera: use “From fire size”. In flight the range comes from height and tilt (the spec's drone camera tilt is 30°).",
+  detKinds:{builtin:"Built-in detector",yolo:"YOLO model",external:"External detector (fire_link)"},
+  still:"hold",right:"↻ right",left:"↺ left",fwdW:"↑ forward",backW:"↓ back",up:"up",down:"down",
+  dropApproach:(lead,d)=>`The ball is released <span class="num">${lead}</span> m before the fire at no less than <span class="num">0.4</span> m/s. Distance now <span class="num">${d}</span> m, drone stationary.`,
+  dropSim:(lead,d,v)=>`In the flight simulation the ball is released at <span class="num">${lead}</span> m (fall time × speed). Distance now <span class="num">${d}</span> m at <span class="num">${v}</span> m/s.`,
+  tabCam:"Camera",tabRoom:"Virtual room",pipHint:"Click to return to the camera view",pipCap:"Camera",sep:", ",
+  dropReady:(b,t)=>`Ready, ${b} of ${t} balls left`,
+  alertNoLink:"Detection lost: the drone holds position",alertEsc:"Out of balls and the fire is still burning",lastFail:"Last failure: ",
+  violations:n=>`${n} violations`,allOk:n=>`${n} checks passed`,lastDrop:"Last drop command:",
+  fire:"Fire",suspect:"Suspect",center:"centred",rightOf:"right",leftOf:"left",m:"m",turn:(d,v)=>`Yaw ${d} ${v}°/s`,fwdPill:v=>`Forward ${v} m/s`,release:"release point",
+  steps:{SEARCH:"Search",TRACK:"Track",APPROACH:"Approach",RETREAT:"Retreat",VERIFY:"Verify",DONE:"Fire out"},
+  lost:"Lost connection to the station. Was it stopped?",searching:"Scanning...",camN:i=>`Camera ${i}`,def:" (default)",noCams:"No cameras found",noVids:"No videos yet, upload one",
+  uploading:n=>`Uploading ${n} ...`,uploaded:"Uploaded",ptUploaded:"Model uploaded",pickFirst:"Choose a source first",srcChanged:"Source changed",applied:"Settings applied",
+  resetDone:"Mission restarted: 3 balls",vr360:"360° video (VR)",startAt:"Start at (seconds or m:ss)",vrTag:"360°",ytNote:"YouTube clip for model training and testing",
+  vrHint:"A 360° video is cut into a normal camera view, and the controller's yaw command really turns that view inside the scene, so you can see for yourself whether it heads for the fire.",
+  loopOn:"Controller steers view",loopOff:"Manual turning",quitQ:"Stop the station and release the camera?",stopped:"Station stopped. Start it again with START.bat",stoppedDemo:"The station is closed. To run it again, open Mukafih from the program folder.",stoppedWeb:"The station is stopped. Reload the page to run it again.",langBtn:"ع"}
+};
+let lang = localStorage.getItem("mukafih-lang") || "ar";
+const t = k => I18N[lang][k];
+const tr = x => x == null ? "" : (typeof x === "string" ? x : (x[lang] ?? x.ar ?? ""));
+const $ = id => document.getElementById(id);
+
+function applyLang(){
+  document.documentElement.lang = lang; document.documentElement.dir = lang==="ar" ? "rtl" : "ltr";
+  document.title = t("title"); $("langBtn").textContent = t("langBtn");
+  document.querySelectorAll("[data-i]").forEach(e => e.textContent = t(e.dataset.i));
+  document.querySelectorAll("[data-ih]").forEach(e => e.innerHTML = t(e.dataset.ih));
+  document.querySelectorAll("[data-it]").forEach(e => e.title = t(e.dataset.it));
+  buildSteps(); if (T) onTelemetry(); if (document.body.classList.contains("open")) { loadCams(false); loadVids(); }
+}
+// ---------------------------------------------------------------- view tabs
+let viewMode = localStorage.getItem("mukafih-view") || "cam";
+function setView(m){
+  viewMode = m; localStorage.setItem("mukafih-view", m);
+  document.querySelectorAll("#viewTabs button").forEach(b => b.classList.toggle("on", b.dataset.view === m));
+  $("stage").classList.toggle("room", m === "room");
+  $("cam").title = m === "room" ? t("pipHint") : "";
+  if (m === "room" && !$("twinFrame").getAttribute("src")) $("twinFrame").src = "twin.html?embed=1";
+}
+document.querySelectorAll("#viewTabs button").forEach(b => b.onclick = () => setView(b.dataset.view));
+$("cam").addEventListener("click", () => { if (viewMode === "room") setView("cam"); });
+$("langBtn").onclick = () => { lang = lang==="ar" ? "en" : "ar"; localStorage.setItem("mukafih-lang", lang); applyLang(); };
+
+// ---------------------------------------------------------------- state
+const STATES = [["SEARCH","255,255,255"],["TRACK","229,161,58"],["APPROACH","214,32,42"],["RETREAT","170,176,188"],["VERIFY","229,161,58"],["DONE","92,194,133"]];
+const COLOR = {SEARCH:"rgba(255,255,255,.6)",TRACK:"#e5a13a",APPROACH:"#d6202a",RETREAT:"#aab0bc",VERIFY:"#e5a13a",DONE:"#5cc285",ESCALATE:"#d6202a",NO_LINK:"#d6202a",
+  IDLE:"rgba(255,255,255,.45)",TAKEOFF:"#8fb4e8",LANDING:"#8fb4e8"};
+let T = null, hist = [], settings = null, ui = {src:"camera",det:"builtin",rng:"size"};
+function buildSteps(){ $("steps").innerHTML = STATES.map(([k,c]) => `<div class="step" data-k="${k}" style="--c:${c}">${t("steps")[k]}<small>${k}</small></div>`).join(""); }
+
+// ---------------------------------------------------------------- stream
+function startCam(){}
+startCam();
+const es = new EventSource("/events");
+es.onmessage = e => { const d = JSON.parse(e.data); if (!d.cmd) return; T = d; onTelemetry(); pushHist(); };
+es.onerror = () => { $("explain").textContent = t("lost"); };
+
+const fmt = (v,d=1) => { const r = Math.abs(v).toFixed(d); return (v < 0 && +r !== 0 ? "−" : "") + r; };
+function setBar(el, v, max){ const f = Math.max(-1, Math.min(1, v/max)); el.style.left = (f>=0?50:50+f*50)+"%"; el.style.width = Math.abs(f)*50+"%"; }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function pushHist(){
+  hist.push({t:T.t, err:T.target?T.target.err:null, yaw:T.cmd.yaw_dps, fwd:T.cmd.forward, st:T.cmd.state});
+  while (hist.length && hist[0].t < T.t-15) hist.shift();
+}
+
+function onTelemetry(){
+  const c = T.cmd, s = T.source;
+  if (!settings) { settings = T.settings; fillSettings(); }
+  const col = COLOR[c.state] || "#fff", dot = $("statepill").querySelector("i");
+  $("statepill").style.borderColor = col; dot.style.background = col; dot.style.boxShadow = `0 0 12px ${col}`;
+  $("stateName").textContent = tr(c.state_name); $("stateCode").textContent = c.state;
+  $("srcLbl").textContent = tr(s.label); $("fps").textContent = s.fps ? s.fps.toFixed(0)+" fps" : "–";
+  $("srcDot").className = "dot " + (s.error ? "bad" : s.fps ? "ok" : "warn");
+  $("rate").textContent = T.rate ? T.rate.toFixed(0)+" Hz" : "–";
+  $("lat").textContent = T.latency!=null ? T.latency+" ms" : "–";
+  $("srcInfo").innerHTML = `<b>${esc(tr(s.label))}</b>${s.w?`<span class="num">${s.w}×${s.h}</span>`:""}`;
+  $("nosignal").style.display = (s.error || !s.w) ? "flex" : "none";
+  $("srcErr").textContent = tr(s.error) || t("opening");
+  $("moving").style.display = T.detector.camera_moving && !T.vr ? "flex" : "none";
+  $("vrbar").style.display = T.vr ? "flex" : "none";
+  $("credit").style.display = s.credit ? "flex" : "none";
+  if (s.credit) $("creditCh").textContent = s.credit.channel;
+  if (T.vr){ $("vrYaw").textContent = Math.round(T.vr.yaw) + "°"; $("vrLoop").textContent = T.vr.loop ? t("loopOn") : t("loopOff"); $("vrLoop").classList.toggle("on", T.vr.loop); }
+  $("detKind").textContent = t("detKinds")[T.detector.kind] + (T.detector.status ? ": " + tr(T.detector.status) : "");
+
+  const idx = STATES.findIndex(x => x[0]===c.state);
+  document.querySelectorAll(".step").forEach((el,i) => { el.classList.toggle("on", i===idx); el.classList.toggle("past", idx>=0 && i<idx); });
+  const alert = c.state==="NO_LINK" ? t("alertNoLink") : c.state==="ESCALATE" ? t("alertEsc") : "";
+  $("alertbar").style.display = alert ? "block" : "none"; $("alertbar").textContent = alert;
+  $("explain").textContent = tr(T.explain);
+  $("confirm").style.width = (T.confirm*100)+"%";
+
+  const y = c.yaw_dps;
+  $("mYaw").textContent = fmt(y,0); $("dYaw").textContent = Math.abs(y)<0.5 ? t("still") : (y>0 ? t("right") : t("left"));
+  $("mFwd").textContent = fmt(c.forward,2); $("dFwd").textContent = Math.abs(c.forward)<0.01 ? t("still") : (c.forward>0 ? t("fwdW") : t("backW"));
+  $("mClb").textContent = fmt(c.climb,2); $("dClb").textContent = Math.abs(c.climb)<0.01 ? t("still") : (c.climb>0 ? t("up") : t("down"));
+  setBar($("bYaw"), y, T.max_yaw_dps); setBar($("bFwd"), c.forward, T.v_max); setBar($("bClb"), c.climb, 0.5);
+  $("balls").innerHTML = Array.from({length:T.balls_total},(_,i)=>`<i class="${i < T.balls_total-T.balls ? "used":""}"></i>`).join("");
+  const dist = T.est ? Math.hypot(T.est[0],T.est[1]) : null;
+  const tw = T.twin && T.twin.on ? T.twin : null;
+  const leadNow = tw ? Math.max(tw.v[0],0)*Math.sqrt(2*Math.max(tw.pose[2],0.3)/9.81) : 0;
+  $("dropTxt").innerHTML = c.state!=="APPROACH" ? t("dropReady")(T.balls, T.balls_total)
+    : tw ? t("dropSim")(leadNow.toFixed(2), dist?dist.toFixed(2):"–", tw.v[0].toFixed(2))
+    : t("dropApproach")(T.lead.toFixed(2), dist?dist.toFixed(2):"–");
+  $("roomLive").style.display = tw ? "inline-block" : "none";
+  if (c.drop){ $("droprow").classList.remove("dropflash"); void $("droprow").offsetWidth; $("droprow").classList.add("dropflash"); }
+
+  let fails = 0;
+  $("checks").innerHTML = T.checks.map(k => {
+    fails += k.fail;
+    const st = k.now===null ? `<span class="dot"></span>` : k.now ? `<span class="dot ok"></span>` : `<span class="dot bad"></span>`;
+    return `<div class="check" title="${esc(tr(k.desc))}${k.last_fail?"\n"+t("lastFail")+esc(k.last_fail):""}">${st}<div class="n">${esc(tr(k.name))}<small>${esc(tr(k.desc))}</small></div>
+      <div class="c"><b class="okc num">✓ ${k.pass}</b><b class="${k.fail?"badc":""} num" style="${k.fail?"":"color:var(--w4)"}">✗ ${k.fail}</b></div></div>`;
+  }).join("");
+  const total = T.checks.reduce((a,k)=>a+k.pass+k.fail,0);
+  $("chkSum").className = "summary" + (fails ? " badbg" : "");
+  $("chkSum").textContent = fails ? t("violations")(fails) : t("allOk")(total.toLocaleString("en"));
+
+  const m = T.mav, f = m.fields;
+  $("mavMeta").textContent = `ID ${m.id}   seq ${m.seq}   ${m.len} B`;
+  const kv = [["vx (N)",f.vx],["vy (E)",f.vy],["vz (D)",f.vz],["yaw_rate",f.yaw_rate],["type_mask",f.type_mask],["frame",f.coordinate_frame]];
+  $("kv").innerHTML = kv.map(([k,v])=>`<div><label>${k}</label><b class="num">${typeof v==="number" && !Number.isInteger(v) ? v.toFixed(3) : v}</b></div>`).join("");
+  const bytes = m.hex.split(" ");
+  $("hex").innerHTML = `<span class="h">${bytes.slice(0,10).join(" ")}</span> <span class="p">${bytes.slice(10,-2).join(" ")}</span> <span class="k">${bytes.slice(-2).join(" ")}</span>`;
+  $("dropMsg").innerHTML = T.last_drop ? `${t("lastDrop")} <span class="mono">${T.last_drop.name}</span> (DO_SET_ACTUATOR) <span class="mono">${T.last_drop.hex}</span>` : "";
+  $("events").innerHTML = T.events.map(e=>`<div><b>${e.t}</b>${esc(tr(e.text))}</div>`).join("");
+}
+
+// ---------------------------------------------------------------- drawing
+function fitCanvas(cv){
+  const r = cv.getBoundingClientRect(), d = devicePixelRatio||1;
+  if (cv.width !== Math.round(r.width*d) || cv.height !== Math.round(r.height*d)){ cv.width = Math.round(r.width*d); cv.height = Math.round(r.height*d); }
+  const g = cv.getContext("2d"); g.setTransform(d,0,0,d,0,0); return [g, r.width, r.height];
+}
+const FONT = "600 12px 'Segoe UI Variable Text', 'Segoe UI', Tahoma";
+function pill(g, x, y, text, bg, fg, border){
+  g.font = FONT; g.direction = lang==="ar" ? "rtl" : "ltr";
+  const w = g.measureText(text).width + 16;
+  x = Math.max(2, Math.min(x, g.canvas.clientWidth - w - 2)); y = Math.max(2, y);
+  g.fillStyle = bg; rr(g, x, y, w, 22, 11); g.fill();
+  if (border){ g.strokeStyle = border; g.lineWidth = 1; g.stroke(); }
+  g.fillStyle = fg; g.textBaseline = "middle";
+  if (lang==="ar"){ g.textAlign = "right"; g.fillText(text, x+w-8, y+11.5); } else { g.textAlign = "left"; g.fillText(text, x+8, y+11.5); }
+  g.direction = "ltr"; g.textAlign = "left";
+}
+function rr(g,x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
+function arrow(g, x0, y0, x1, y1, color){
+  const a = Math.atan2(y1-y0, x1-x0);
+  g.strokeStyle = color; g.fillStyle = color; g.lineWidth = 4; g.lineCap = "round"; g.shadowColor = color; g.shadowBlur = 12;
+  g.beginPath(); g.moveTo(x0,y0); g.lineTo(x1,y1); g.stroke();
+  g.beginPath(); g.moveTo(x1+Math.cos(a)*12, y1+Math.sin(a)*12); g.lineTo(x1+Math.cos(a+2.2)*9, y1+Math.sin(a+2.2)*9); g.lineTo(x1+Math.cos(a-2.2)*9, y1+Math.sin(a-2.2)*9); g.fill();
+  g.shadowBlur = 0;
+}
+
+function drawOverlay(){
+  const img = $("cam"), cv = $("ov"), st = $("stage").getBoundingClientRect(), ir = img.getBoundingClientRect();
+  cv.style.left = (ir.left-st.left)+"px"; cv.style.top = (ir.top-st.top)+"px"; cv.style.width = ir.width+"px"; cv.style.height = ir.height+"px";
+  const [g,W,H] = fitCanvas(cv); g.clearRect(0,0,W,H);
+  if (!T || !T.source.w || !ir.width) return;
+  if (viewMode === "room"){    // صورة مصغرة فوق الغرفة الافتراضية: الصناديق فقط
+    for (const d of T.dets){ g.strokeStyle = "#ff3b45"; g.lineWidth = 2; g.strokeRect(d[0]*W, d[1]*H, (d[2]-d[0])*W, (d[3]-d[1])*H); }
+    pill(g, 8, 8, t("pipCap"), "rgba(14,14,15,.75)", "#fff", "rgba(255,255,255,.25)");
+    return;
+  }
+  const fx = (W/2)/Math.tan(T.hfov*Math.PI/360), band = fx*Math.tan(0.15);
+  g.fillStyle = "rgba(255,255,255,.05)"; g.fillRect(W/2-band,0,band*2,H);
+  g.strokeStyle = "rgba(255,255,255,.3)"; g.setLineDash([4,6]); g.lineWidth = 1;
+  g.beginPath(); g.moveTo(W/2-band,0); g.lineTo(W/2-band,H); g.moveTo(W/2+band,0); g.lineTo(W/2+band,H); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = "rgba(255,255,255,.8)"; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(W/2-22,H/2); g.lineTo(W/2-7,H/2); g.moveTo(W/2+7,H/2); g.lineTo(W/2+22,H/2);
+  g.moveTo(W/2,H/2-22); g.lineTo(W/2,H/2-7); g.moveTo(W/2,H/2+7); g.lineTo(W/2,H/2+22); g.stroke();
+  for (const d of T.suspects){
+    const [x1,y1,x2,y2] = [d[0]*W,d[1]*H,d[2]*W,d[3]*H];
+    g.strokeStyle = "rgba(255,255,255,.55)"; g.setLineDash([5,5]); g.lineWidth = 1.2; g.strokeRect(x1,y1,x2-x1,y2-y1); g.setLineDash([]);
+    pill(g, x1, y1-27, `${t("suspect")} ${Math.round(d[4]*100)}%`, "rgba(14,14,15,.78)", "rgba(255,255,255,.8)", "rgba(255,255,255,.25)");
+  }
+  for (const d of T.dets){
+    const [x1,y1,x2,y2] = [d[0]*W,d[1]*H,d[2]*W,d[3]*H], L = Math.min(18,(x2-x1)/3,(y2-y1)/3);
+    g.shadowColor = "#d6202a"; g.shadowBlur = 14; g.strokeStyle = "#ff3b45"; g.lineWidth = 2.6;
+    g.beginPath();
+    for (const [cx,cy,sx,sy] of [[x1,y1,1,1],[x2,y1,-1,1],[x1,y2,1,-1],[x2,y2,-1,-1]]){ g.moveTo(cx+sx*L,cy); g.lineTo(cx,cy); g.lineTo(cx,cy+sy*L); }
+    g.stroke(); g.shadowBlur = 0;
+    g.strokeStyle = "rgba(214,32,42,.4)"; g.lineWidth = 1; g.strokeRect(x1,y1,x2-x1,y2-y1);
+    pill(g, x1, y1-27, `${t("fire")} ${Math.round(d[4]*100)}%`, "#d6202a", "#fff");
+  }
+  const tg = T.target;
+  if (tg){
+    const cx = (tg.b[0]+tg.b[2])/2*W, cy = (tg.b[1]+tg.b[3])/2*H;
+    g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 1.5; g.setLineDash([2,4]);
+    g.beginPath(); g.moveTo(W/2,H/2); g.lineTo(cx,cy); g.stroke(); g.setLineDash([]);
+    g.fillStyle = "#e4e6ea"; g.beginPath(); g.arc(cx,cy,4,0,7); g.fill();
+    const side = Math.abs(tg.err) < 0.5 ? t("center") : `${Math.abs(tg.err).toFixed(1)}° ${tg.err>0?t("rightOf"):t("leftOf")}`;
+    pill(g, (W/2+cx)/2 - 45, (H/2+cy)/2 - 14, side + (tg.range ? `${t("sep")}${tg.range.toFixed(1)} ${t("m")}` : ""), "rgba(14,14,15,.8)", "#ffffff", "rgba(255,255,255,.45)");
+  }
+  const yaw = T.cmd.yaw_dps, k = Math.max(-1,Math.min(1,yaw/T.max_yaw_dps));
+  if (Math.abs(yaw) > 0.5){
+    const len = 30 + Math.abs(k)*W*0.18, y0 = 58, dir = Math.sign(k);
+    arrow(g, W/2, y0, W/2+dir*len, y0, "#e4e6ea");
+    pill(g, W/2 + (dir>0 ? 8 : -130), y0-32, t("turn")(dir>0?t("rightOf"):t("leftOf"), Math.abs(yaw).toFixed(0)), "rgba(14,14,15,.8)", "#ffffff");
+  }
+  if (T.cmd.forward > 0.01){
+    const len = 20 + T.cmd.forward/T.v_max*70, x0 = W/2, y0 = H-30;
+    arrow(g, x0, y0, x0, y0-len, "#5cc285");
+    pill(g, x0+16, y0-len/2-12, t("fwdPill")(T.cmd.forward.toFixed(2)), "rgba(14,14,15,.8)", "#c7f2b4");
+  }
+}
+
+function drawChart(){
+  const [g,W,H] = fitCanvas($("chart")); g.clearRect(0,0,W,H);
+  if (!T) return;
+  const pad = 26, ph = H-20, mid = ph/2, maxv = Math.max(50, T.max_yaw_dps);
+  g.strokeStyle = "rgba(255,255,255,.08)"; g.lineWidth = 1; g.font = "10.5px Consolas"; g.fillStyle = "rgba(255,255,255,.35)";
+  for (const v of [-maxv, -maxv/2, 0, maxv/2, maxv]){ const yy = mid - v/maxv*(mid-6); g.beginPath(); g.moveTo(pad,yy); g.lineTo(W,yy); g.stroke(); g.fillText(Math.round(v), 0, yy+3); }
+  const X = tt => pad + (tt - (T.t-15))/15*(W-pad);
+  for (let i=1;i<hist.length;i++){ g.fillStyle = COLOR[hist[i].st]||"#333"; g.globalAlpha=.85; g.fillRect(X(hist[i-1].t), ph+8, X(hist[i].t)-X(hist[i-1].t)+0.5, 5); }
+  g.globalAlpha = 1;
+  const line = (key, color, scale=1) => {
+    g.strokeStyle = color; g.lineWidth = 2; g.shadowColor = color; g.shadowBlur = 6; g.beginPath(); let pen = false;
+    for (const p of hist){ const v = p[key]; if (v==null){ pen=false; continue; }
+      const yy = mid - Math.max(-1,Math.min(1,v*scale/maxv))*(mid-6); pen ? g.lineTo(X(p.t),yy) : g.moveTo(X(p.t),yy); pen = true; }
+    g.stroke(); g.shadowBlur = 0;
+  };
+  line("fwd","#5cc285",10); line("err","#d6202a"); line("yaw","#e4e6ea");
+}
+
+function drawRadar(){
+  const [g,W,H] = fitCanvas($("radar")); g.clearRect(0,0,W,H);
+  if (!T) return;
+  const ox = W/2, oy = H-22, tg = T.target, est = T.est;
+  const far = Math.max(4, Math.ceil((est ? Math.hypot(est[0],est[1]) : tg&&tg.range ? tg.range : 3)*1.3));
+  const sc = (oy-14)/far, hf = T.hfov*Math.PI/360;
+  const grd = g.createLinearGradient(0,oy,0,0); grd.addColorStop(0,"rgba(255,255,255,.2)"); grd.addColorStop(1,"rgba(255,255,255,0)");
+  g.fillStyle = grd; g.beginPath(); g.moveTo(ox,oy); g.lineTo(ox+Math.sin(hf)*far*sc*1.4, oy-Math.cos(hf)*far*sc*1.4); g.lineTo(ox-Math.sin(hf)*far*sc*1.4, oy-Math.cos(hf)*far*sc*1.4); g.fill();
+  g.strokeStyle = "rgba(255,255,255,.1)"; g.fillStyle = "rgba(255,255,255,.35)"; g.font = "10px Consolas"; g.lineWidth = 1;
+  const stepM = far>8 ? 2 : 1;
+  for (let r=stepM; r<=far; r+=stepM){ g.beginPath(); g.arc(ox,oy,r*sc,Math.PI,2*Math.PI); g.stroke(); g.fillText(r+"m", ox+r*sc+2, oy-2); }
+  let fx=null, fy=null;
+  if (est){ fx = ox + est[1]*sc; fy = oy - est[0]*sc; } else if (tg && tg.fwd!=null){ fx = ox + tg.right*sc; fy = oy - tg.fwd*sc; }
+  if (fx!=null){
+    const ang = Math.atan2(fx-ox, oy-fy), d = Math.hypot(fx-ox, fy-oy);
+    g.strokeStyle = "rgba(255,255,255,.55)"; g.setLineDash([3,4]); g.beginPath(); g.moveTo(ox,oy); g.lineTo(fx,fy); g.stroke(); g.setLineDash([]);
+    if (T.cmd.state==="APPROACH" && d > T.lead*sc){
+      const rx = fx - Math.sin(ang)*T.lead*sc, ry = fy + Math.cos(ang)*T.lead*sc;
+      g.strokeStyle = "#ffffff"; g.lineWidth = 2; g.beginPath(); g.arc(rx,ry,5,0,7); g.stroke();
+      g.fillStyle = "#ffffff"; g.font = "11px 'Readex Pro', Segoe UI"; g.fillText(t("release"), rx+8, ry+4);
+    }
+    const rg = g.createRadialGradient(fx,fy,0,fx,fy,17); rg.addColorStop(0,"rgba(255,214,150,1)"); rg.addColorStop(.4,"rgba(214,32,42,.85)"); rg.addColorStop(1,"rgba(214,32,42,0)");
+    g.fillStyle = rg; g.beginPath(); g.arc(fx,fy,17,0,7); g.fill();
+  }
+  g.save(); g.translate(ox,oy);
+  const yaw = T.cmd.yaw_dps;
+  if (Math.abs(yaw)>0.5){ g.strokeStyle="#e4e6ea"; g.lineWidth=2.5; g.beginPath(); const a0=-Math.PI/2, a1=a0+Math.sign(yaw)*Math.min(1.6,Math.abs(yaw)/T.max_yaw_dps*1.6);
+    g.arc(0,0,17,Math.min(a0,a1),Math.max(a0,a1)); g.stroke(); g.fillStyle="#e4e6ea"; g.beginPath(); g.arc(17*Math.cos(a1),17*Math.sin(a1),3.5,0,7); g.fill(); }
+  if (T.cmd.forward>0.01){ g.strokeStyle="#5cc285"; g.lineWidth=3; g.beginPath(); g.moveTo(0,-12); g.lineTo(0,-12-T.cmd.forward/T.v_max*40); g.stroke(); }
+  g.fillStyle = "#fff"; g.beginPath(); g.moveTo(0,-10); g.lineTo(7,7); g.lineTo(0,3); g.lineTo(-7,7); g.closePath(); g.fill();
+  g.restore();
+}
+
+function drawStick(id, x, y){
+  const cv = $(id), g = cv.getContext("2d"), W = cv.width, H = cv.height; g.clearRect(0,0,W,H);
+  g.strokeStyle = "rgba(255,255,255,.18)"; g.lineWidth = 2; rr(g,6,6,W-12,H-12,24); g.stroke();
+  g.strokeStyle = "rgba(255,255,255,.1)"; g.beginPath(); g.moveTo(W/2,14); g.lineTo(W/2,H-14); g.moveTo(14,H/2); g.lineTo(W-14,H/2); g.stroke();
+  const px = W/2 + x*(W/2-26), py = H/2 - y*(H/2-26);
+  g.strokeStyle = "rgba(255,255,255,.5)"; g.lineWidth = 3; g.beginPath(); g.moveTo(W/2,H/2); g.lineTo(px,py); g.stroke();
+  const rg = g.createRadialGradient(px-4,py-5,2,px,py,15); rg.addColorStop(0,"#ff7a80"); rg.addColorStop(.6,"#d6202a"); rg.addColorStop(1,"#7e0c11");
+  g.fillStyle = rg; g.beginPath(); g.arc(px,py,14,0,7); g.fill();
+  g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 2.5; g.stroke();
+}
+
+function frame(){
+  if (!$("cam")) return;            // أُوقفت المحطة واستُبدلت الواجهة برسالة
+  drawOverlay(); drawChart(); drawRadar();
+  if (T){ const c = T.cmd; drawStick("stL", c.yaw_dps/T.max_yaw_dps, c.climb/0.5); drawStick("stR", 0, c.forward/T.v_max); }
+  requestAnimationFrame(frame);
+}
+
+// ---------------------------------------------------------------- 360° view
+async function view(d){ await post("/api/view", {dyaw:d}); }
+async function toggleLoop(){ await post("/api/view", {loop: !(T && T.vr && T.vr.loop)}); }
+function parseStart(v){ v = (v||"").trim(); if (!v) return 0; const p = v.split(":").map(Number); return p.length===2 ? p[0]*60+p[1] : +v || 0; }
+
+// ---------------------------------------------------------------- settings
+function openDrawer(){ document.body.classList.add("open"); loadCams(false); loadVids(); }
+function closeDrawer(){ document.body.classList.remove("open"); }
+$("openSettings").onclick = openDrawer;
+function toast(s){ const e=$("toast"); e.textContent=s; e.classList.add("on"); clearTimeout(e._t); e._t=setTimeout(()=>e.classList.remove("on"),2600); }
+function seg(group, v){
+  ui[group] = v;
+  document.querySelectorAll(`.seg[data-group=${group}] button`).forEach(b=>b.classList.toggle("on", b.dataset.v===v));
+  document.querySelectorAll(`[data-pane^="${group}:"]`).forEach(p=>{
+    const on = p.dataset.pane===`${group}:${v}`;
+    if (p.classList.contains("pane")) p.classList.toggle("on", on); else p.style.display = on ? "" : "none";
+  });
+}
+document.querySelectorAll(".seg").forEach(s=>s.addEventListener("click", e=>{ const b = e.target.closest("button"); if (b && b.dataset.v) seg(s.dataset.group, b.dataset.v); }));
+function fillSettings(){
+  const s = settings;
+  seg("src", s.source.kind); seg("det", s.detector); seg("rng", s.range_mode);
+  if (s.source.kind==="url") $("urlIn").value = s.source.value;
+  $("vrChk").checked = !!s.source.vr;
+  if (s.source.start){ const m = Math.floor(s.source.start/60), sec = Math.round(s.source.start%60); $("startIn").value = `${m}:${String(sec).padStart(2,"0")}`; }
+  $("sens").value = s.sensitivity; $("sensV").textContent = (+s.sensitivity).toFixed(2);
+  $("ptIn").value = s.yolo_weights; $("fireW").value = s.fire_width; $("camH").value = s.cam_height; $("pitch").value = s.pitch_deg; $("hfov").value = s.hfov_deg;
+}
+$("sens").oninput = e => $("sensV").textContent = (+e.target.value).toFixed(2);
+async function loadCams(scan){
+  const sel = $("camSel"), cur = settings && settings.source.kind==="camera" ? +settings.source.value : 0;
+  if (scan) sel.innerHTML = `<option>${t("searching")}</option>`;
+  const list = scan ? (await (await fetch("/api/cameras")).json()).cameras : [...new Set([cur,0,1,2])].sort();
+  sel.innerHTML = list.map(i=>`<option value="${i}" ${i==cur?"selected":""}>${t("camN")(i)}${i===0?t("def"):""}</option>`).join("") || `<option>${t("noCams")}</option>`;
+}
+$("scanCams").onclick = () => loadCams(true);
+let vids = [];
+async function loadVids(sel){
+  vids = (await (await fetch("/api/videos")).json()).videos;
+  sel = sel || (settings && settings.source.kind==="file" ? settings.source.value : null);
+  $("vidSel").innerHTML = vids.length ? vids.map(x=>`<option value="${esc(x.path)}" ${x.path===sel?"selected":""}>${esc(tr(x.title) || x.name)}</option>`).join("") : `<option value="">${t("noVids")}</option>`;
+}
+async function upload(file){
+  toast(t("uploading")(file.name));
+  const r = await fetch("/api/upload?name="+encodeURIComponent(file.name), {method:"POST", body:file});
+  return (await r.json()).path;
+}
+$("vidUp").onchange = async e => { const f = e.target.files[0]; const p = await upload(f); await loadVids(p); $("vrChk").checked = /360|vr/i.test(f.name); $("startIn").value = ""; toast(t("uploaded")); };
+$("vidSel").onchange = e => {
+  const m = vids.find(x => x.path === e.target.value);
+  $("vrChk").checked = m && m.vr != null ? !!m.vr : /360|vr/i.test(e.target.value);
+  $("startIn").value = "";
+};
+$("ptUp").onchange = async e => { $("ptIn").value = await upload(e.target.files[0]); toast(t("ptUploaded")); };
+async function post(url, body){ const r = await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})}); const j = await r.json(); if (j.settings) settings = j.settings; return j; }
+$("applySrc").onclick = async () => {
+  const k = ui.src, v = k==="camera" ? +$("camSel").value : k==="url" ? $("urlIn").value.trim() : $("vidSel").value;
+  if (v==="" || v==null || Number.isNaN(v)){ toast(t("pickFirst")); return; }
+  await post("/api/source", k==="file" ? {kind:k, value:v, vr:$("vrChk").checked, start:parseStart($("startIn").value)} : {kind:k, value:v}); startCam(); hist = []; toast(t("srcChanged")); closeDrawer();
+};
+$("applySet").onclick = async () => {
+  await post("/api/settings",{detector:ui.det, range_mode:ui.rng, sensitivity:+$("sens").value, yolo_weights:$("ptIn").value.trim(),
+    fire_width:+$("fireW").value, cam_height:+$("camH").value, pitch_deg:+$("pitch").value, hfov_deg:+$("hfov").value});
+  hist = []; toast(t("applied")); closeDrawer();
+};
+$("resetBtn").onclick = async () => { await post("/api/reset"); hist = []; toast(t("resetDone")); };
+$("quitBtn").onclick = async () => { if (!confirm(t("quitQ"))) return; await post("/api/quit");
+  document.querySelector(".app").innerHTML = `<div style="display:grid;place-items:center;height:100vh;color:var(--w2);font-size:18px">${t(EDITION==="demo" ? "stoppedDemo" : EDITION==="web" ? "stoppedWeb" : "stopped")}</div>`; };
+
+let EDITION = "dev";
+fetch("/api/info").then(r => r.json()).then(i => { EDITION = i.edition; document.body.classList.toggle("demo", EDITION === "demo" || EDITION === "web"); document.body.classList.toggle("web", EDITION === "web"); }).catch(() => {});
+applyLang();
+setView(viewMode);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

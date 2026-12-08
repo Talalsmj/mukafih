@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="logo.png">
+<script src="backend.js"></script>
+<title>Mukafih Virtual Room</title>
+<link href="fonts/fonts.css" rel="stylesheet">
+<style>
+:root{
+  --bg:#0e0e0f; --red:#d6202a; --red-rgb:214,32,42; --crim:#7e0c11; --crim-rgb:126,12,17; --amb:#e5a13a; --green:#5cc285;
+  --w:#fff; --w2:rgba(255,255,255,.78); --w3:rgba(255,255,255,.54); --w4:rgba(255,255,255,.32);
+  --glass:linear-gradient(145deg,rgba(30,30,32,.82),rgba(16,16,17,.86));
+  --edge:rgba(255,255,255,.12); --hair:rgba(255,255,255,.08);
+  --f:'Readex Pro','Segoe UI',Tahoma,sans-serif; --numf:"Segoe UI Variable Display","Segoe UI",Tahoma,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--w);font-family:var(--f);overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+.num{font-family:var(--numf);font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+canvas#scene{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+canvas#scene:active{cursor:grabbing}
+.glass{background:var(--glass);border:1px solid var(--edge);border-radius:16px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 6px 18px rgba(0,0,0,.3);backdrop-filter:blur(16px) saturate(140%)}
+.top{position:fixed;top:12px;inset-inline:12px;height:56px;display:flex;align-items:center;gap:12px;padding:0 14px;z-index:5}
+.orb{width:28px;height:28px;flex:none;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 35% 30%,#ff6b72,var(--red) 55%,var(--crim));box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+.logo{display:none;height:34px;width:auto;max-width:150px;object-fit:contain;flex:none}
+.orb svg{width:15px;height:15px}
+.brand b{display:block;font-size:16px;font-weight:600;line-height:1.2}
+.brand span{font-size:11.5px;color:var(--w3)}
+.statepill{margin-inline:auto;width:220px;display:flex;justify-content:center;align-items:center;gap:9px;padding:6px 14px;border-radius:999px;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);font-weight:600}
+.statepill i{width:8px;height:8px;border-radius:50%;background:var(--w3)}
+.btn{border:1px solid var(--edge);background:rgba(255,255,255,.07);padding:7px 14px;border-radius:999px;font-size:13px;white-space:nowrap}
+.btn:hover{border-color:rgba(var(--red-rgb),.7)}
+.btn.on{background:linear-gradient(160deg,rgba(var(--red-rgb),.75),rgba(var(--crim-rgb),.6));border-color:rgba(var(--red-rgb),.8)}
+.btn.primary{background:linear-gradient(160deg,#e0323b,#8f1117);border-color:rgba(255,255,255,.2);font-weight:500;box-shadow:0 6px 18px -6px rgba(var(--red-rgb),.8)}
+.hud{position:fixed;top:80px;inset-inline-start:12px;width:270px;padding:14px;z-index:4;display:flex;flex-direction:column;gap:10px}
+.hud h4{margin:0;font-size:12.5px;font-weight:500;color:var(--w2);display:flex;align-items:center;gap:7px}
+.hud h4:before{content:'';width:0;height:0;flex:none;border-inline:5px solid transparent;border-bottom:9px solid var(--red)}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.kv div{background:rgba(0,0,0,.34);border:1px solid var(--hair);border-radius:10px;padding:6px 9px}
+.kv label{display:block;font-size:10.5px;color:var(--w3)}
+.kv b{font-size:16px;font-weight:600}
+.kv b small{font-size:10.5px;color:var(--w3);font-weight:400;margin-inline-start:3px}
+.balls{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--w3)}
+#hBalls{display:inline-flex;gap:5px;align-items:center}
+.balls i{display:inline-block;width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a90,var(--red) 55%,var(--crim));box-shadow:0 0 0 1.5px rgba(255,255,255,.85)}
+.balls i.used{background:rgba(255,255,255,.08);box-shadow:0 0 0 1px rgba(255,255,255,.18)}
+.result{font-size:13px;line-height:1.6;padding:8px 11px;border-radius:11px;display:none}
+.result.hit{display:block;background:rgba(92,194,133,.14);border:1px solid rgba(92,194,133,.4);color:#c4ecd3}
+.result.miss{display:block;background:rgba(var(--red-rgb),.18);border:1px solid rgba(var(--red-rgb),.5);color:#ffd0d8}
+.note{font-size:11.5px;color:var(--w3);line-height:1.7}
+.legend{position:fixed;bottom:12px;inset-inline-start:12px;padding:9px 13px;z-index:4;display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--w2);max-width:calc(100% - 24px)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:16px;height:3px;border-radius:2px;display:inline-block}
+.off{position:fixed;inset:0;z-index:6;display:none;align-items:center;justify-content:center;pointer-events:none}
+.off .card{pointer-events:auto;max-width:520px;padding:22px 24px;text-align:center;line-height:1.85;font-size:14px;color:var(--w2)}
+.off .card b{display:block;font-size:18px;color:var(--w);margin-bottom:6px}
+.off .card .btn{margin-top:14px;font-size:14px;padding:9px 20px}
+.px4{position:fixed;top:80px;inset-inline-end:12px;width:290px;padding:14px;z-index:7;display:flex;flex-direction:column;gap:9px}
+.px4 h4{margin:0;font-size:12.5px;font-weight:500;color:var(--w2);display:flex;align-items:center;gap:7px}
+.px4 h4 i{width:8px;height:8px;border-radius:50%;background:var(--w4)}
+.px4 .st{font-size:12.5px;color:var(--w2);line-height:1.6;min-height:2.6em}
+.px4 input{width:100%;background:rgba(0,0,0,.4);border:1px solid var(--hair);border-radius:9px;color:var(--w);padding:6px 9px;font-size:12px}
+.px4 .row{display:flex;gap:6px;flex-wrap:wrap}
+.px4 .row .btn{flex:1;padding:6px 10px;font-size:12.5px}
+.px4 .btn:disabled{opacity:.4;cursor:default}
+.px4 .msgs{font-size:11px;color:var(--w3);line-height:1.6;max-height:6.4em;overflow:hidden;direction:ltr;text-align:left;font-family:var(--numf)}
+.px4 .err{font-size:11.5px;color:#ffb3c0;line-height:1.6}
+.etools,.ebottom{display:none}
+.embed .top,.embed .hint,.embed .legend{display:none}
+.embed .etools{display:flex;position:fixed;top:10px;inset-inline-start:10px;z-index:7;gap:6px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 280px)}
+.embed .ebottom{display:flex;position:fixed;bottom:10px;inset-inline-end:10px;z-index:7;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:55%}
+.embed .etools .statepill{margin:0;width:auto;min-width:140px;padding:5px 13px;font-size:13px;background:rgba(14,14,15,.78);backdrop-filter:blur(8px)}
+.embed .btn{padding:6px 12px;font-size:12.5px;background:rgba(14,14,15,.78);backdrop-filter:blur(8px)}
+.embed .btn.on{background:linear-gradient(160deg,rgba(var(--red-rgb),.8),rgba(var(--crim-rgb),.7))}
+.embed .hud{top:10px;inset-inline-start:auto;inset-inline-end:10px;width:250px;padding:10px;gap:6px}
+.embed.hudhide .hud{display:none}
+.embed.hudhide .etools{max-width:calc(100% - 20px)}
+.embed .kv div{padding:5px 8px}
+.embed .kv b{font-size:13.5px}
+.embed .note{font-size:11px;line-height:1.6}
+.embed .px4{display:none;top:58px;inset-inline-start:10px;inset-inline-end:auto;width:280px}
+.embed.pxopen .px4{display:flex}
+.embed .off .card{max-width:340px;font-size:12.5px;padding:14px 16px;line-height:1.75}
+.embed .off .card b{font-size:15px}
+.embed .off .card .btn{margin-top:10px;font-size:13px;padding:7px 16px}
+.hint{position:fixed;bottom:12px;inset-inline-end:12px;z-index:4;font-size:11px;color:var(--w4);padding:6px 11px}
+#pxBtn,.px4{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<header class="top glass">
+  <div class="orb"><svg viewBox="0 0 32 32"><path fill="#b81d3b" d="M16 3c1 5 7 8 7 15a7 7 0 0 1-14 0c0-3 1.5-5 3-6.5.3 2 1.2 3.4 2.6 4C13 10 14.5 6 16 3z"/></svg></div>
+  <img class="logo" src="logo.png" alt="مكافح" onload="this.previousElementSibling.remove();this.style.display='block'" onerror="this.remove()">
+  <div class="brand"><b data-i="title"></b><span data-i="sub"></span></div>
+  <div class="statepill"><i id="stDot"></i><span id="stName"></span></div>
+  <button class="btn" id="simBtn"></button>
+  <button class="btn" id="resetBtn" data-i="reset"></button>
+  <button class="btn" id="followBtn" data-i="follow"></button>
+  <button class="btn" id="viewBtn" data-i="view"></button>
+</header>
+
+<div class="etools" id="etools"></div>
+<div class="ebottom" id="ebottom"><button class="btn" id="hudBtn" data-i="hud"></button><button class="btn" id="pxBtn">PX4</button><button class="btn" id="popBtn" data-i="popout"></button></div>
+
+<div class="hud glass">
+  <h4 data-i="cmdT"></h4>
+  <div class="kv">
+    <div><label data-i="fwd"></label><b class="num" id="hFwd">–</b></div>
+    <div><label data-i="yaw"></label><b class="num" id="hYaw">–</b></div>
+    <div><label data-i="speed"></label><b class="num" id="hSpd">–</b></div>
+    <div><label data-i="alt"></label><b class="num" id="hAlt">–</b></div>
+    <div><label data-i="dist"></label><b class="num" id="hDist">–</b></div>
+    <div><label data-i="lead"></label><b class="num" id="hLead">–</b></div>
+  </div>
+  <div class="balls"><span data-i="balls"></span><span id="hBalls"></span></div>
+  <div class="result" id="result"></div>
+  <div class="note" id="note"></div>
+  <div class="note" id="pushed" style="display:none;color:#ffe17a"></div>
+</div>
+
+<div class="px4 glass" id="px4">
+  <h4><i id="pxDot"></i><span data-i="pxT"></span></h4>
+  <div class="st" id="pxSt"></div>
+  <input id="pxAddr" class="num" spellcheck="false">
+  <div class="row"><button class="btn" id="pxConn"></button></div>
+  <div class="row"><button class="btn primary" id="pxStart" data-i="pxStart"></button><button class="btn" id="pxLand" data-i="pxLand"></button></div>
+  <div class="err" id="pxErr"></div>
+  <div class="msgs num" id="pxMsgs"></div>
+</div>
+
+<div class="legend glass">
+  <span><i style="background:#5cc285"></i><span data-i="lgFwd"></span></span>
+  <span><i style="background:#e4e6ea"></i><span data-i="lgYaw"></span></span>
+  <span><i style="background:rgba(255,255,255,.45)"></i><span data-i="lgCam"></span></span>
+  <span><i style="background:#ffffff;opacity:.5"></i><span data-i="lgTrail"></span></span>
+  <span><i style="background:#e5a13a"></i><span data-i="lgLand"></span></span>
+</div>
+<div class="hint glass" data-i="mouse"></div>
+
+<div class="off" id="off"><div class="card glass"><b data-i="offT"></b><span data-i="offB"></span><br><button class="btn primary" id="startBtn" data-i="start"></button></div></div>
+
+<script>
+// ---------------------------------------------------------------- النصوص
+const I18N = {
+ ar:{title:"الغرفة الافتراضية",sub:"محاكاة طيران الدرون بأوامر المتحكم",simOn:"إيقاف المحاكاة",simOff:"تشغيل المحاكاة",reset:"إعادة المهمة",
+  follow:"تتبع الدرون",view:"إعادة المنظر",cmdT:"الأمر الحالي والحالة",fwd:"أمر التقدم",yaw:"أمر الدوران",speed:"السرعة الفعلية",alt:"الارتفاع",
+  dist:"المسافة للنار",lead:"مسافة الإسقاط",balls:"الكرات:",mps:"م/ث",degs:"°/ث",m:"م",
+  lgFwd:"أمر التقدم",lgYaw:"أمر الدوران",lgCam:"مجال رؤية الكاميرا",lgTrail:"مسار الدرون",lgLand:"مكان سقوط الكرة لو أُسقطت الآن",
+  mouse:"اسحب للتدوير، والعجلة للتقريب، ونقرتان لإعادة المنظر",popout:"فتح في نافذة مستقلة",hud:"القراءات",
+  offT:"محاكاة الطيران متوقفة",offB:"الدرون الآن «على الطاولة» والكاميرا ثابتة. عند التشغيل يطير درون افتراضي في هذه الغرفة وينفذ أوامر المتحكم نفسها: مكان النار يُحدَّد من الكاميرا الحقيقية، والحركة والإسقاط من الأوامر الصادرة، فتظهر نتيجتها كاملة.",
+  start:"تشغيل محاكاة الطيران",fire:"النار",est:"تقدير المتحكم",start0:"نقطة الإقلاع",out:"انطفأت",gone:"اختفت من الفيديو",
+  hit:"أصابت الكرة النار وانطفأت.",noFire:"سقطت الكرة والنار غائبة عن الفيديو لحظتها (المقطع أعاد من بدايته مثلاً)، فلا تُحسب إصابة.",miss:d=>`أخطأت الكرة النار بمسافة ${d} م.`,
+  notes:{SEARCH:"لا نار في الصورة: يدور في مكانه ويبحث.",TRACK:"رأى النار: يلتفت إليها حتى تتوسط الصورة ويتأكد منها.",APPROACH:"يتقدم نحو النار ويُسقط الكرة حين تصبح المسافة = زمن السقوط × سرعته.",
+   RETREAT:"أسقط الكرة: يرجع للخلف وهو مواجه للنار.",VERIFY:"يراقب النار بعد الإسقاط.",DONE:"انطفأت النار: انتهت المهمة.",ESCALATE:"نفدت الكرات والنار مستمرة.",NO_LINK:"انقطع الكشف: ثبات في المكان.",
+   IDLE:"على الأرض ومتصل بـ PX4: ينتظر أمر الإقلاع.",TAKEOFF:"يقلع إلى ارتفاع المهمة، ثم يتسلم المتحكم.",LANDING:"PX4 يتولى الحركة (هبوط أو حماية)."},
+  states:{SEARCH:"بحث",TRACK:"تتبع وتأكيد",APPROACH:"اقتراب",RETREAT:"تراجع",VERIFY:"تحقق",DONE:"انطفاء النار",ESCALATE:"إبلاغ المشغّل",NO_LINK:"انقطاع الكشف",IDLE:"على الأرض",TAKEOFF:"إقلاع",LANDING:"هبوط"},
+  lost:"انقطع الاتصال بالمحطة.",
+  pxT:"الطيران عبر PX4 (SITL)",pxStart:"إقلاع وبدء المهمة",pxLand:"هبوط",pxConnect:"اتصال بـ PX4",pxDisconnect:"قطع الاتصال",
+  pxOff:"غير متصل: الحركة من النموذج التقريبي للمحطة. شغّل PX4 SITL ثم اضغط «اتصال».",pxConnecting:"جارٍ انتظار نبض PX4…",
+  pxOn:(m,a)=>`متصل. الوضع ${m}، ${a ? "والمحركات مسلّحة" : "والمحركات غير مسلّحة"}. الحركة الآن من PX4 نفسه.`,
+  pxLink:"لا نبض من PX4 منذ أكثر من ثانيتين.",
+  pxConfirm:"الإقلاع من المحطة لمحاكاة PX4 SITL فقط، ولا يُستخدم مع درون حقيقي. متابعة؟",
+  pushed:"قدّرت كاميرا الطاولة النار أقرب من أن تراها كاميرا الطيران المائلة 30° (تقع تحت الدرون)، فوُضعت على الاتجاه نفسه عند أقرب مسافة مرئية."},
+ en:{title:"Virtual room",sub:"Drone flight simulation driven by the controller's commands",simOn:"Stop simulation",simOff:"Start simulation",reset:"Restart mission",
+  follow:"Follow drone",view:"Reset view",cmdT:"Current command & state",fwd:"Forward command",yaw:"Yaw command",speed:"Actual speed",alt:"Altitude",
+  dist:"Distance to fire",lead:"Release distance",balls:"Balls:",mps:"m/s",degs:"°/s",m:"m",
+  lgFwd:"Forward command",lgYaw:"Yaw command",lgCam:"Camera field of view",lgTrail:"Drone path",lgLand:"Where a ball released now would land",
+  mouse:"Drag to orbit, scroll to zoom, double-click to reset",popout:"Open in its own window",hud:"Readout",
+  offT:"Flight simulation is off",offB:"The drone is \"on the bench\" and the camera is fixed. When started, a virtual drone flies in this room and executes the same controller commands: the fire's position comes from the real camera, and the motion and drops come from the commands sent, so you see their full result.",
+  start:"Start flight simulation",fire:"Fire",est:"Controller estimate",start0:"Take-off point",out:"Out",gone:"Gone from the video",
+  hit:"The ball hit the fire and put it out.",noFire:"The ball landed while the fire was gone from the video (e.g. the clip restarted), so it doesn't count as a hit.",miss:d=>`The ball missed the fire by ${d} m.`,
+  notes:{SEARCH:"No fire in view: turning in place to search.",TRACK:"Fire seen: turning to centre it and confirm.",APPROACH:"Approaching; the ball is released when distance = fall time × speed.",
+   RETREAT:"Ball released: backing off while facing the fire.",VERIFY:"Watching the fire after the drop.",DONE:"Fire out: mission complete.",ESCALATE:"Out of balls and the fire is still burning.",NO_LINK:"Detection lost: holding position.",
+   IDLE:"On the ground, connected to PX4: waiting for take-off.",TAKEOFF:"Climbing to mission altitude, then the controller takes over.",LANDING:"PX4 is in control (landing or failsafe)."},
+  states:{SEARCH:"Search",TRACK:"Track",APPROACH:"Approach",RETREAT:"Retreat",VERIFY:"Verify",DONE:"Fire out",ESCALATE:"Escalate",NO_LINK:"No detection link",IDLE:"On the ground",TAKEOFF:"Take-off",LANDING:"Landing"},
+  lost:"Lost connection to the station.",
+  pxT:"Flying through PX4 (SITL)",pxStart:"Take off and start",pxLand:"Land",pxConnect:"Connect to PX4",pxDisconnect:"Disconnect",
+  pxOff:"Not connected: motion comes from the station's approximate model. Start PX4 SITL, then press Connect.",pxConnecting:"Waiting for a PX4 heartbeat…",
+  pxOn:(m,a)=>`Connected. Mode ${m}, ${a ? "armed" : "disarmed"}. Motion now comes from PX4 itself.`,
+  pxLink:"No PX4 heartbeat for over 2 seconds.",
+  pxConfirm:"Take-off from the station is for PX4 SITL only, never a real drone. Continue?",
+  pushed:"The bench camera put the fire closer than the 30°-tilted flight camera can see (under the drone), so it was placed in the same direction at the nearest visible distance."}
+};
+let lang = localStorage.getItem("mukafih-lang") || "ar";
+const t = k => I18N[lang][k];
+const $ = id => document.getElementById(id);
+function applyLang(){
+  document.documentElement.lang = lang; document.documentElement.dir = lang==="ar" ? "rtl" : "ltr";
+  document.title = (lang==="ar" ? "مكافح: " : "Mukafih: ") + t("title");
+  document.querySelectorAll("[data-i]").forEach(e => e.textContent = t(e.dataset.i));
+}
+addEventListener("storage", e => { if (e.key==="mukafih-lang"){ lang = e.newValue || "ar"; applyLang(); } });
+applyLang();
+
+// ---------------------------------------------------------------- البيانات
+let T = null, simOn = false;
+const disp = {x:0, y:0, alt:1, yaw:0, ok:false};     // موقع الدرون المعروض (ناعم بين القياسات)
+const es = new EventSource("/events");
+es.onmessage = e => { const d = JSON.parse(e.data); if (!d.cmd) return; T = d; onData(); };
+es.onerror = () => { $("note").textContent = t("lost"); };
+async function post(url, body){ await fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body||{})}); }
+$("simBtn").onclick = () => post("/api/twin", {on: !simOn});
+$("startBtn").onclick = () => post("/api/twin", {on: true});
+$("resetBtn").onclick = () => post("/api/reset");
+let follow = false;
+$("followBtn").onclick = () => { follow = !follow; $("followBtn").classList.toggle("on", follow); };
+$("viewBtn").onclick = () => resetView();
+const EMBED = new URLSearchParams(location.search).has("embed");
+if (EMBED){
+  // داخل لوحة المحطة: شريط أدوات مضغوط، والزاوية السفلية الأخرى للصورة المصغرة من الكاميرا
+  document.body.classList.add("embed");
+  $("etools").append(document.querySelector(".statepill"), $("simBtn"), $("resetBtn"));
+  $("ebottom").prepend($("followBtn"), $("viewBtn"));
+  $("pxBtn").onclick = () => { document.body.classList.toggle("pxopen"); $("pxBtn").classList.toggle("on", document.body.classList.contains("pxopen")); };
+  $("popBtn").onclick = () => window.open("twin.html", "mukafih-twin", "width=1280,height=780");
+  // لوحة القراءات تُخفى تلقائياً في المساحة الضيقة حتى لا تغطي المشهد، ويتذكر الزر اختيار المستخدم
+  const saved = localStorage.getItem("mukafih-hud");
+  const showHud = saved ? saved === "1" : innerWidth >= 900;
+  document.body.classList.toggle("hudhide", !showHud);
+  $("hudBtn").classList.toggle("on", showHud);
+  $("hudBtn").onclick = () => {
+    const on = document.body.classList.toggle("hudhide") === false;
+    $("hudBtn").classList.toggle("on", on);
+    localStorage.setItem("mukafih-hud", on ? "1" : "0");
+  };
+}
+
+// ---------------------------------------------------------------- PX4
+async function pxPost(body){
+  const r = await fetch("/api/px4", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  $("pxErr").textContent = r.ok ? "" : ((await r.json()).error || "error");
+}
+let addrInit = false;
+$("pxConn").onclick = () => {
+  const px = T && T.px4;
+  if (px && (px.state === "on" || px.state === "connecting")) pxPost({action:"disconnect"});
+  else pxPost({action:"connect", addr:$("pxAddr").value.trim()});
+};
+$("pxStart").onclick = () => { if (confirm(t("pxConfirm"))) pxPost({action:"start"}); };
+$("pxLand").onclick = () => pxPost({action:"land"});
+function onPx4(px){
+  if (!px) return;
+  if (!addrInit && px.addr){ $("pxAddr").value = px.addr; addrInit = true; }
+  const on = px.state === "on", busy = px.state === "connecting";
+  const stale = on && px.link_age > 2;
+  $("pxDot").style.background = on ? (stale ? "#d6202a" : (px.armed ? "#5cc285" : "#e5a13a")) : busy ? "#8fb4e8" : "rgba(255,255,255,.32)";
+  $("pxSt").textContent = on ? (stale ? t("pxLink") : t("pxOn")(px.mode, px.armed)) : busy ? t("pxConnecting") : t("pxOff");
+  $("pxConn").textContent = on || busy ? t("pxDisconnect") : t("pxConnect");
+  $("pxAddr").disabled = on || busy;
+  $("pxStart").disabled = !on || px.fly !== "IDLE" || px.armed;
+  $("pxLand").disabled = !on || !(px.fly === "TAKEOFF" || px.fly === "MISSION");
+  if (px.state === "error" && px.error && !$("pxErr").textContent) $("pxErr").textContent = px.error;
+  const lines = (px.messages || []).concat((px.acks || []).map(a => "ACK " + a));
+  $("pxMsgs").textContent = lines.join(String.fromCharCode(10)); $("pxMsgs").style.whiteSpace = "pre-line";
+}
+
+const COLOR = {SEARCH:"rgba(255,255,255,.6)",TRACK:"#e5a13a",APPROACH:"#d6202a",RETREAT:"#aab0bc",VERIFY:"#e5a13a",DONE:"#5cc285",ESCALATE:"#d6202a",NO_LINK:"#d6202a",IDLE:"rgba(255,255,255,.45)",TAKEOFF:"#8fb4e8",LANDING:"#8fb4e8"};
+const fmt = (v,d=1) => { const r = Math.abs(v).toFixed(d); return (v < 0 && +r !== 0 ? "−" : "") + r; };
+const G = 9.81;
+
+function twinPose(){
+  if (T.twin.on) return {x:T.twin.pose[0], y:T.twin.pose[1], alt:T.twin.pose[2], yaw:T.twin.pose[3]*Math.PI/180};
+  return {x:0, y:0, alt:T.twin.bench_alt || 1, yaw:(T.vr ? T.vr.yaw : 0)*Math.PI/180};
+}
+function onData(){
+  simOn = !!T.twin.on;
+  onPx4(T.px4);
+  $("simBtn").textContent = simOn ? t("simOn") : t("simOff"); $("simBtn").classList.toggle("on", simOn);
+  $("off").style.display = simOn ? "none" : "flex";
+  const c = T.cmd, col = COLOR[c.state] || "#fff";
+  $("stName").textContent = t("states")[c.state] || c.state; $("stDot").style.background = col; $("stDot").style.boxShadow = `0 0 10px ${col}`;
+  const p = twinPose();
+  if (!disp.ok){ Object.assign(disp, p); disp.ok = true; resetView(); }
+  $("hFwd").innerHTML = `${fmt(c.forward,2)}<small>${t("mps")}</small>`;
+  $("hYaw").innerHTML = `${fmt(c.yaw_dps,0)}<small>${t("degs")}</small>`;
+  $("hSpd").innerHTML = simOn ? `${fmt(T.twin.v[0],2)}<small>${t("mps")}</small>` : "–";
+  $("hAlt").innerHTML = `${fmt(p.alt,2)}<small>${t("m")}</small>`;
+  const est = simOn ? T.twin.est : null;
+  $("hDist").innerHTML = est ? `${fmt(Math.hypot(est[0]-p.x, est[1]-p.y),2)}<small>${t("m")}</small>` : "–";
+  const tf = Math.sqrt(2*Math.max(p.alt,0.3)/G);
+  $("hLead").innerHTML = simOn ? `${fmt(Math.max(T.twin.v[0],0)*tf,2)}<small>${t("m")}</small>` : "–";
+  $("hBalls").innerHTML = Array.from({length:T.balls_total},(_,i)=>`<i class="${i < T.balls ? "" : "used"}"></i>`).join("");
+  $("note").textContent = t("notes")[c.state] || "";
+  const pf = simOn && T.twin.fire && T.twin.fire.pushed;
+  $("pushed").style.display = pf ? "block" : "none"; if (pf) $("pushed").textContent = t("pushed");
+  const r = $("result"), imp = simOn ? T.twin.impacts : [];
+  if (imp.length){
+    const last = imp[imp.length-1], f = T.twin.fire;
+    r.className = "result " + (last[2] ? "hit" : "miss");
+    r.textContent = last[2] ? t("hit") : last[3] === false ? t("noFire") : t("miss")(f ? Math.max(0, Math.hypot(last[0]-f.x, last[1]-f.y) - f.w/2).toFixed(2) : "–");
+  } else r.className = "result";
+}
+
+// ---------------------------------------------------------------- الكاميرا ثلاثية الأبعاد
+// إحداثيات العالم: x شمال، y شرق، z للأعلى (مثل المحطة). للرسم: X=شرق، Y=شمال، Z=أعلى.
+const cv = $("scene"), g = cv.getContext("2d");
+const view = {az:-Math.PI/2, el:0.62, dist:14, tx:0, ty:0, tz:0.5};
+let room = {x0:-5, x1:5, y0:-5, y1:5};
+function resetView(){
+  const cx = (room.x0+room.x1)/2, cy = (room.y0+room.y1)/2, s = Math.max(room.x1-room.x0, room.y1-room.y0);
+  Object.assign(view, {az:-Math.PI/2 - 0.5, el:0.62, dist:Math.max(9, s*1.25), tx:cy, ty:cx, tz:0.5});
+}
+let W = 0, H = 0, F = 1, cam = null;
+function resize(){ const d = devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W*d; cv.height = H*d; g.setTransform(d,0,0,d,0,0); }
+addEventListener("resize", resize); resize();
+
+function setupCam(){
+  const ce = Math.cos(view.el);
+  const C = [view.tx + view.dist*ce*Math.cos(view.az), view.ty + view.dist*ce*Math.sin(view.az), view.tz + view.dist*Math.sin(view.el)];
+  let f = [view.tx-C[0], view.ty-C[1], view.tz-C[2]]; const n = Math.hypot(...f); f = f.map(v=>v/n);
+  let r = [f[1]*1 - f[2]*0, f[2]*0 - f[0]*1, 0]; const nr = Math.hypot(...r) || 1; r = r.map(v=>v/nr);
+  const u = [r[1]*f[2]-r[2]*f[1], r[2]*f[0]-r[0]*f[2], r[0]*f[1]-r[1]*f[0]];
+  F = (H/2)/Math.tan(50*Math.PI/360);
+  cam = {C, f, r, u};
+}
+const R = (x, y, z) => [y, x, z];                       // عالم ← رسم
+function toCam(P){ const d = [P[0]-cam.C[0], P[1]-cam.C[1], P[2]-cam.C[2]];
+  return [d[0]*cam.r[0]+d[1]*cam.r[1]+d[2]*cam.r[2], d[0]*cam.u[0]+d[1]*cam.u[1]+d[2]*cam.u[2], d[0]*cam.f[0]+d[1]*cam.f[1]+d[2]*cam.f[2]]; }
+const NEAR = 0.1;
+const scr = c => [W/2 + F*c[0]/c[2], H/2 - F*c[1]/c[2], c[2]];
+function proj(P){ const c = toCam(P); return c[2] < NEAR ? null : scr(c); }
+function clipPoly(pts){   // قص المضلع بمستوى القرب (في إحداثيات الكاميرا)
+  const out = [];
+  for (let i = 0; i < pts.length; i++){
+    const a = pts[i], b = pts[(i+1)%pts.length], ia = a[2] >= NEAR, ib = b[2] >= NEAR;
+    if (ia) out.push(a);
+    if (ia !== ib){ const k = (NEAR - a[2])/(b[2]-a[2]); out.push([a[0]+k*(b[0]-a[0]), a[1]+k*(b[1]-a[1]), NEAR]); }
+  }
+  return out.map(scr);
+}
+function poly(P, fill, stroke, lw=1){
+  const s = clipPoly(P.map(toCam)); if (s.length < 3) return;
+  g.beginPath(); s.forEach((p,i)=> i ? g.lineTo(p[0],p[1]) : g.moveTo(p[0],p[1])); g.closePath();
+  if (fill){ g.fillStyle = fill; g.fill(); } if (stroke){ g.strokeStyle = stroke; g.lineWidth = lw; g.stroke(); }
+}
+function line(A, B, color, lw=1, dash){
+  let a = toCam(A), b = toCam(B);
+  if (a[2] < NEAR && b[2] < NEAR) return;
+  if (a[2] < NEAR){ const k = (NEAR-a[2])/(b[2]-a[2]); a = a.map((v,i)=>v+k*(b[i]-v)); }
+  if (b[2] < NEAR){ const k = (NEAR-b[2])/(a[2]-b[2]); b = b.map((v,i)=>v+k*(a[i]-v)); }
+  const p = scr(a), q = scr(b);
+  g.strokeStyle = color; g.lineWidth = lw; if (dash) g.setLineDash(dash);
+  g.beginPath(); g.moveTo(p[0],p[1]); g.lineTo(q[0],q[1]); g.stroke(); if (dash) g.setLineDash([]);
+}
+function circleW(x, y, z, r, n=32){ const a = []; for (let i=0;i<n;i++){ const th = i/n*2*Math.PI; a.push(R(x + r*Math.cos(th), y + r*Math.sin(th), z)); } return a; }
+function label(P, text, color="#fff", bg="rgba(14,14,15,.78)", dy=-14){
+  const s = proj(P); if (!s) return;
+  g.font = "600 11.5px 'Segoe UI Variable Text','Segoe UI',Tahoma"; g.direction = lang==="ar" ? "rtl" : "ltr";
+  const w = g.measureText(text).width + 14, x = s[0] - w/2, y = s[1] + dy - 10;
+  g.fillStyle = bg; g.beginPath(); g.roundRect(x, y, w, 20, 10); g.fill();
+  g.fillStyle = color; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, s[0], y + 10.5);
+  g.direction = "ltr"; g.textAlign = "left";
+}
+
+// ---------------------------------------------------------------- التحكم بالمنظر
+// إصبع واحد أو الفأرة: تدوير المنظر. إصبعان (الآيباد والجوال): تقريب وتبعيد
+let drag = null, pinch = null;
+const pts = new Map();
+const grab = p => ({x:p.x, y:p.y, az:view.az, el:view.el});
+cv.addEventListener("pointerdown", e => {
+  pts.set(e.pointerId, {x:e.clientX, y:e.clientY}); cv.setPointerCapture(e.pointerId);
+  if (pts.size === 1) drag = grab(pts.get(e.pointerId));
+  else if (pts.size === 2){ const [a,b] = [...pts.values()]; drag = null; pinch = {d:Math.hypot(a.x-b.x, a.y-b.y), dist:view.dist}; }
+});
+cv.addEventListener("pointermove", e => {
+  if (!pts.has(e.pointerId)) return;
+  pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if (pinch && pts.size === 2){ const [a,b] = [...pts.values()];
+    view.dist = Math.max(2.5, Math.min(60, pinch.dist * pinch.d / Math.max(1, Math.hypot(a.x-b.x, a.y-b.y)))); return; }
+  if (!drag) return;
+  view.az = drag.az - (e.clientX - drag.x)*0.006; view.el = Math.max(0.08, Math.min(1.45, drag.el + (e.clientY - drag.y)*0.005)); });
+const release = e => {
+  pts.delete(e.pointerId);
+  if (pts.size < 2) pinch = null;
+  drag = pts.size === 1 ? grab([...pts.values()][0]) : null;
+};
+cv.addEventListener("pointerup", release);
+cv.addEventListener("pointercancel", release);
+cv.addEventListener("wheel", e => { e.preventDefault(); view.dist = Math.max(2.5, Math.min(60, view.dist * Math.exp(e.deltaY*0.001))); }, {passive:false});
+cv.addEventListener("dblclick", () => resetView());
+
+// ---------------------------------------------------------------- الرسم
+let last = performance.now(), spin = 0;
+function lerpAng(a, b, k){ return a + (((b - a + Math.PI) % (2*Math.PI) + 2*Math.PI) % (2*Math.PI) - Math.PI) * k; }
+function updateRoom(p){
+  const pts = [[0,0],[p.x,p.y]];
+  if (T && T.twin.on){ if (T.twin.fire) pts.push([T.twin.fire.x, T.twin.fire.y]); if (T.twin.est) pts.push(T.twin.est); T.twin.trail.forEach(q=>pts.push(q)); }
+  let x0 = Math.min(...pts.map(q=>q[0])) - 2.5, x1 = Math.max(...pts.map(q=>q[0])) + 2.5;
+  let y0 = Math.min(...pts.map(q=>q[1])) - 2.5, y1 = Math.max(...pts.map(q=>q[1])) + 2.5;
+  const grow = (a, b) => { const m = (a+b)/2, s = Math.max(b-a, 9); return [Math.floor(m - s/2), Math.ceil(m + s/2)]; };
+  [x0, x1] = grow(x0, x1); [y0, y1] = grow(y0, y1);
+  const k = 0.05;   // تغيّر ناعم لحدود الغرفة
+  room = {x0: room.x0 + (x0-room.x0)*k, x1: room.x1 + (x1-room.x1)*k, y0: room.y0 + (y0-room.y0)*k, y1: room.y1 + (y1-room.y1)*k};
+}
+
+function drawRoom(){
+  const {x0,x1,y0,y1} = room, Hh = 3;
+  // الأرضية
+  poly([R(x0,y0,0),R(x1,y0,0),R(x1,y1,0),R(x0,y1,0)], "rgba(28,28,30,.94)", "rgba(255,255,255,.18)", 1.2);
+  for (let x = Math.ceil(x0); x <= x1; x++) line(R(x,y0,0), R(x,y1,0), x===0 ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.06)");
+  for (let y = Math.ceil(y0); y <= y1; y++) line(R(x0,y,0), R(x1,y,0), y===0 ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.06)");
+  // الجداران البعيدان عن الناظر فقط، حتى لا يحجبا المشهد
+  const cxw = cam.C[1], cyw = cam.C[0], mx = (x0+x1)/2, my = (y0+y1)/2;
+  const wall = (a, b) => poly([R(a[0],a[1],0),R(b[0],b[1],0),R(b[0],b[1],Hh),R(a[0],a[1],Hh)], "rgba(70,66,68,.26)", "rgba(255,255,255,.12)");
+  if (cxw > mx) wall([x0,y0],[x0,y1]); else wall([x1,y0],[x1,y1]);
+  if (cyw > my) wall([x0,y0],[x1,y0]); else wall([x0,y1],[x1,y1]);
+  // نقطة الإقلاع
+  poly(circleW(0,0,0.002,0.35,24), null, "rgba(255,255,255,.35)", 1.2);
+  line(R(-0.25,0,0), R(0.25,0,0), "rgba(255,255,255,.35)"); line(R(0,-0.25,0), R(0,0.25,0), "rgba(255,255,255,.35)");
+}
+
+function drawFire(now){
+  const f = T.twin.fire; if (!f) return;
+  const alive = f.alive, r = f.w/2;
+  // التوهج على الأرض
+  const c = proj(R(f.x, f.y, 0));
+  if (c && alive){
+    const rad = F*2.2/c[2], gr = g.createRadialGradient(c[0], c[1], 0, c[0], c[1], rad);
+    gr.addColorStop(0, "rgba(255,150,40,.42)"); gr.addColorStop(1, "rgba(255,90,30,0)");
+    g.save(); g.globalCompositeOperation = "lighter"; poly(circleW(f.x, f.y, 0.003, 2.2, 40), gr); g.restore();
+  }
+  poly(circleW(f.x, f.y, 0.004, r, 28), alive ? "rgba(70,30,20,.6)" : "rgba(20,20,22,.85)", alive ? "rgba(255,120,50,.6)" : "rgba(255,255,255,.25)", 1);
+  if (!alive){
+    label(R(f.x, f.y, 0.3), f.hit ? t("out") : t("gone"), f.hit ? "#c4ecd3" : "rgba(255,255,255,.75)");
+    return;
+  }
+  // ألسنة اللهب: مضلعات تتراقص، عرضها من عرض النار الحقيقي
+  const base = proj(R(f.x, f.y, 0)), top = proj(R(f.x, f.y, f.w*1.5));
+  if (!base || !top) return;
+  const sw = F*r/base[2], hgt = base[1] - top[1];
+  g.save(); g.globalCompositeOperation = "lighter";
+  for (let k = 0; k < 6; k++){
+    const ph = now/1000*(5 + k*1.3) + k*1.7, off = (k-2.5)/2.5 * sw*0.75;
+    const hk = hgt * (0.55 + 0.35*Math.abs(Math.sin(ph*0.7 + k))) * (k===2||k===3 ? 1.15 : 0.85);
+    const wk = sw * (0.55 + 0.15*Math.sin(ph));
+    const x = base[0] + off, y = base[1];
+    const gr = g.createLinearGradient(x, y, x, y - hk);
+    gr.addColorStop(0, "rgba(255,240,180,.95)"); gr.addColorStop(0.35, "rgba(255,170,40,.8)"); gr.addColorStop(0.75, "rgba(230,60,40,.45)"); gr.addColorStop(1, "rgba(200,30,40,0)");
+    g.fillStyle = gr; g.beginPath(); g.moveTo(x - wk, y);
+    g.bezierCurveTo(x - wk, y - hk*0.45, x + Math.sin(ph)*wk*0.6, y - hk*0.7, x + Math.sin(ph*1.3)*wk*0.4, y - hk);
+    g.bezierCurveTo(x + wk*0.3, y - hk*0.6, x + wk, y - hk*0.4, x + wk, y); g.closePath(); g.fill();
+  }
+  g.restore();
+  label(R(f.x, f.y, f.w*1.6), t("fire"), "#fff", "rgba(214,32,42,.9)");
+}
+
+function drawDrone(p, now){
+  const cy = Math.cos(p.yaw), sy = Math.sin(p.yaw);
+  const B = (fw, rt, up) => R(p.x + fw*cy - rt*sy, p.y + fw*sy + rt*cy, p.alt + up);
+  // الظل وخط الارتفاع
+  const sh = Math.max(0.15, 0.5 - p.alt*0.06);
+  poly(circleW(p.x, p.y, 0.003, 0.32, 20), `rgba(0,0,0,${sh})`);
+  line(R(p.x,p.y,0), R(p.x,p.y,p.alt), "rgba(255,255,255,.22)", 1, [3,4]);
+  // الأذرع والمراوح (تشكيل X)
+  const arm = 0.26, prop = 0.13, rot = [[1,1],[1,-1],[-1,1],[-1,-1]];
+  for (const [a, b] of rot){
+    const m = [arm*a*0.707, arm*b*0.707];
+    line(B(0,0,0.01), B(m[0], m[1], 0.02), "#3a3d47", 4);
+    const disc = []; for (let i=0;i<20;i++){ const th = i/20*2*Math.PI; disc.push(B(m[0] + prop*Math.cos(th), m[1] + prop*Math.sin(th), 0.04)); }
+    poly(disc, "rgba(200,210,230,.10)", "rgba(220,225,240,.35)", 1);
+    for (let k = 0; k < 2; k++){ const th = spin*(a*b) + k*Math.PI;
+      line(B(m[0] - prop*Math.cos(th), m[1] - prop*Math.sin(th), 0.045), B(m[0] + prop*Math.cos(th), m[1] + prop*Math.sin(th), 0.045), "rgba(240,240,250,.55)", 1.5); }
+  }
+  // الجسم: ثماني الأضلاع
+  const body = (z) => Array.from({length:8}, (_,i)=>{ const th = (i+0.5)/8*2*Math.PI; return B(0.1*Math.cos(th), 0.075*Math.sin(th), z); });
+  const bot = body(-0.03), top = body(0.035);
+  for (let i = 0; i < 8; i++){ const j = (i+1)%8; poly([bot[i],bot[j],top[j],top[i]], "#2a2c34", "rgba(255,255,255,.12)", 0.8); }
+  poly(top, "#3b3e48", "rgba(255,255,255,.3)", 1);
+  // المقدمة (الكاميرا) والأضواء
+  const nose = proj(B(0.11, 0, 0.0));
+  if (nose){ g.fillStyle = "#ffffff"; g.shadowColor = "#ffffff"; g.shadowBlur = 10; g.beginPath(); g.arc(nose[0], nose[1], Math.max(2.5, F*0.025/nose[2]), 0, 7); g.fill(); g.shadowBlur = 0; }
+  const tail = proj(B(-0.11, 0, 0.0));
+  if (tail){ g.fillStyle = "#d6202a"; g.beginPath(); g.arc(tail[0], tail[1], Math.max(2, F*0.02/tail[2]), 0, 7); g.fill(); }
+}
+
+function drawCamera(p){
+  // مجال رؤية الكاميرا المائلة على الأرض
+  const tw = T.twin.cam || {hfov: T.hfov || 70, pitch: 30};
+  const th = tw.pitch*Math.PI/180, hx = Math.tan(tw.hfov*Math.PI/360), hy = hx*9/16;
+  const cy = Math.cos(p.yaw), sy = Math.sin(p.yaw), pts = [];
+  for (const [xn, yn] of [[-hx,-hy],[hx,-hy],[hx,hy],[-hx,hy]]){
+    const down = Math.sin(th) + yn*Math.cos(th), fwd = Math.cos(th) - yn*Math.sin(th);
+    let tt = down > 0.02 ? p.alt/down : 1e9; tt = Math.min(tt, 4.5/Math.hypot(fwd, xn));   // حد أقصى حتى لا يغطي المجال المشهد
+    const zf = p.alt - tt*down;
+    pts.push(R(p.x + tt*(fwd*cy - xn*sy), p.y + tt*(fwd*sy + xn*cy), Math.max(0, zf)));
+  }
+  poly(pts, "rgba(255,255,255,.05)", "rgba(255,255,255,.3)", 1);
+  const o = R(p.x + 0.11*cy, p.y + 0.11*sy, p.alt);
+  for (const q of pts) line(o, q, "rgba(255,255,255,.22)", 1);
+}
+
+function drawCommands(p){
+  const c = T.cmd, cy = Math.cos(p.yaw), sy = Math.sin(p.yaw);
+  if (c.forward > 0.01){
+    const L = 0.35 + c.forward*1.2, A = R(p.x, p.y, p.alt+0.12), Bp = R(p.x + L*cy, p.y + L*sy, p.alt+0.12);
+    line(A, Bp, "#5cc285", 3);
+    const s = proj(Bp), s2 = proj(R(p.x + (L-0.15)*cy, p.y + (L-0.15)*sy, p.alt+0.12));
+    if (s && s2){ const a = Math.atan2(s[1]-s2[1], s[0]-s2[0]); g.fillStyle = "#5cc285"; g.beginPath(); g.moveTo(s[0],s[1]);
+      g.lineTo(s[0]-11*Math.cos(a-0.45), s[1]-11*Math.sin(a-0.45)); g.lineTo(s[0]-11*Math.cos(a+0.45), s[1]-11*Math.sin(a+0.45)); g.fill(); }
+  }
+  const yr = c.yaw_dps*Math.PI/180;
+  if (Math.abs(yr) > 0.02){
+    const span = Math.max(-1.6, Math.min(1.6, yr*1.6)), rr = 0.55, n = 16, pts = [];
+    for (let i=0;i<=n;i++){ const a = p.yaw + span*i/n; pts.push(R(p.x + rr*Math.cos(a), p.y + rr*Math.sin(a), p.alt + 0.05)); }
+    for (let i=0;i<n;i++) line(pts[i], pts[i+1], "#e4e6ea", 2.5);
+    const s = proj(pts[n]), s2 = proj(pts[n-2]);
+    if (s && s2){ const a = Math.atan2(s[1]-s2[1], s[0]-s2[0]); g.fillStyle = "#e4e6ea"; g.beginPath(); g.moveTo(s[0],s[1]);
+      g.lineTo(s[0]-10*Math.cos(a-0.5), s[1]-10*Math.sin(a-0.5)); g.lineTo(s[0]-10*Math.cos(a+0.5), s[1]-10*Math.sin(a+0.5)); g.fill(); }
+  }
+}
+
+function drawTrail(){
+  const tr = T.twin.trail; if (tr.length < 2) return;
+  for (let i = 1; i < tr.length; i++){
+    const a = i/tr.length;
+    line(R(tr[i-1][0], tr[i-1][1], tr[i-1][2]), R(tr[i][0], tr[i][1], tr[i][2]), `rgba(255,255,255,${0.08 + 0.45*a})`, 1.6);
+    if (i % 3 === 0) line(R(tr[i][0], tr[i][1], 0.002), R(tr[i-1][0], tr[i-1][1], 0.002), "rgba(255,255,255,.07)", 1);
+  }
+}
+
+function drawOrb(P, rad){
+  const s = proj(P); if (!s) return;
+  const r = Math.max(3, F*rad/s[2]), gr = g.createRadialGradient(s[0]-r*0.3, s[1]-r*0.35, 0, s[0], s[1], r);
+  gr.addColorStop(0, "#ff8a90"); gr.addColorStop(0.6, "#d6202a"); gr.addColorStop(1, "#7e0c11");
+  g.fillStyle = gr; g.beginPath(); g.arc(s[0], s[1], r, 0, 7); g.fill();
+  g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = Math.max(1, r*0.2); g.stroke();
+}
+
+function drawBallsAndMarks(p){
+  const tw = T.twin;
+  if (tw.est){
+    poly(circleW(tw.est[0], tw.est[1], 0.005, 0.5, 36), null, "rgba(255,255,255,.8)", 1.4);
+    label(R(tw.est[0], tw.est[1], 0.02), t("est"), "#ffffff", "rgba(14,14,15,.78)", 18);
+  }
+  if (T.cmd.state === "APPROACH"){
+    const tf = Math.sqrt(2*Math.max(p.alt,0.3)/G), d = Math.max(tw.v[0],0)*tf;
+    const lx = p.x + d*Math.cos(p.yaw), ly = p.y + d*Math.sin(p.yaw);
+    poly(circleW(lx, ly, 0.006, 0.18, 20), "rgba(229,161,58,.22)", "#e5a13a", 1.5);
+    line(R(lx-0.18,ly,0.006), R(lx+0.18,ly,0.006), "#e5a13a", 1.5); line(R(lx,ly-0.18,0.006), R(lx,ly+0.18,0.006), "#e5a13a", 1.5);
+  }
+  for (const [x, y, hit] of tw.impacts){
+    poly(circleW(x, y, 0.007, 0.22, 20), hit ? "rgba(92,194,133,.25)" : "rgba(214,32,42,.2)", hit ? "#5cc285" : "#ff5a73", 1.5);
+  }
+  for (const b of tw.balls){
+    poly(circleW(b[0], b[1], 0.004, 0.08, 12), "rgba(0,0,0,.4)");
+    drawOrb(R(b[0], b[1], b[2]), 0.075);
+  }
+}
+
+function frame(now){
+  const dt = Math.min(0.1, (now - last)/1000); last = now;
+  g.clearRect(0, 0, W, H);
+  const bg = g.createRadialGradient(W*0.5, H*0.15, 0, W*0.5, H*0.4, Math.max(W,H)*0.8);
+  bg.addColorStop(0, "#1f1d1e"); bg.addColorStop(1, "#0e0e0f"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  if (T){
+    const p = twinPose(), k = 1 - Math.exp(-dt*10);
+    disp.x += (p.x - disp.x)*k; disp.y += (p.y - disp.y)*k; disp.alt += (p.alt - disp.alt)*k; disp.yaw = lerpAng(disp.yaw, p.yaw, k);
+    spin += dt * (simOn ? 38 : 0);
+    updateRoom(disp);
+    if (follow){ const kk = 1 - Math.exp(-dt*3); view.tx += (disp.y - view.tx)*kk; view.ty += (disp.x - view.ty)*kk; view.tz += (disp.alt*0.6 - view.tz)*kk; }
+    setupCam();
+    drawRoom();
+    if (simOn){ drawTrail(); drawBallsAndMarks(disp); }
+    drawCamera(disp);
+    // الترتيب حسب العمق: الأبعد أولاً
+    const items = [{d: toCam(R(disp.x, disp.y, disp.alt))[2], fn: () => { drawDrone(disp, now); drawCommands(disp); }}];
+    if (simOn && T.twin.fire) items.push({d: toCam(R(T.twin.fire.x, T.twin.fire.y, 0.5))[2], fn: () => drawFire(now)});
+    items.sort((a, b) => b.d - a.d).forEach(it => it.fn());
+    label(R(0, 0, 0), t("start0"), "rgba(255,255,255,.7)", "rgba(14,14,15,.6)", 18);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
