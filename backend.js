@@ -12,6 +12,8 @@ const MSG = {
             "Could not open the camera (in use by another program, or not connected)"),
   denied: L("لم يُسمح للصفحة باستخدام الكاميرا. اسمح لها من إعدادات المتصفح ثم أعد تشغيل المصدر.",
             "The page was not allowed to use the camera. Allow it in the browser settings, then start the source again."),
+  tap: L("المتصفح أوقف التشغيل التلقائي (قد يكون وضع توفير الطاقة مفعّلاً). المس الصفحة لبدء التشغيل.",
+         "The browser blocked autoplay (Low Power Mode may be on). Tap the page to start playback."),
   https: L("الكاميرا تعمل فقط عند فتح الصفحة من رابط آمن (https).",
            "The camera only works when the page is opened from a secure (https) link."),
   url: L("تعذّر الاتصال بالرابط: المتصفح لا يقرأ بث rtsp ولا بثاً من موقع آخر. هذا المصدر متاح في نسخة ويندوز.",
@@ -63,7 +65,7 @@ function createBackend() {
   const listeners = new Set(), pending = new Map(), blobs = {};
   const stats = {frames: 0, idle: 0, ms: 0};
   let nextId = 1, started = false, stopped = false, T = null, tJson = null;
-  let inflight = false, lastSend = 0, newFrame = false, lastCT = -1, presented = [];
+  let inflight = false, lastSend = 0, newFrame = false, lastCT = -1, presented = [], lastMark = 0;
   let video = null, stream = null, gen = 0, cur = null, camCanvas = null, camCtx = null, vr = null;
   const cap = document.createElement("canvas"), capCtx = cap.getContext("2d", {willReadFrequently: true});
 
@@ -172,7 +174,7 @@ function createBackend() {
     if (video) return video;
     video = document.createElement("video");
     video.muted = true; video.playsInline = true; video.setAttribute("playsinline", ""); video.preload = "auto";
-    video.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none";
+    video.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none";
     document.body.appendChild(video);
     return video;
   }
@@ -182,9 +184,20 @@ function createBackend() {
     v.requestVideoFrameCallback(cb);
   }
   function markFrame() {
-    presented.push(performance.now());
+    lastMark = performance.now();
+    presented.push(lastMark);
     if (presented.length > 30) presented.shift();
     newFrame = true;
+  }
+  // سفاري (خاصة مع توفير الطاقة) قد يرفض التشغيل التلقائي: يُشغَّل عند أول لمسة للصفحة
+  async function play(v, g) {
+    try { await v.play(); }
+    catch (e) {
+      if (!e || e.name !== "NotAllowedError") throw e;
+      srcError(MSG.tap);
+      const go = () => { if (g === gen) v.play().catch(() => {}); };
+      document.addEventListener("pointerdown", go, {once: true});
+    }
   }
   async function openSource(s) {
     const g = ++gen;
@@ -199,7 +212,7 @@ function createBackend() {
         if (g !== gen) return;
         if (s.start) v.currentTime = Math.min(+s.start, Math.max(0, v.duration - 0.2));
         watchFrames(v, g);
-        await v.play();
+        await play(v, g);
       } else if (s.kind === "camera") {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { srcError(MSG.https); return; }
         const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
@@ -217,12 +230,14 @@ function createBackend() {
         v.loop = false;
         v.srcObject = st;
         watchFrames(v, g);
-        await v.play();
+        await play(v, g);
       } else {
         srcError(MSG.url);
       }
     } catch (e) {
-      if (g === gen) srcError(s.kind === "camera" ? MSG.camera : MSG.file);
+      if (g !== gen) return;
+      const m = s.kind === "camera" ? MSG.camera : MSG.file, why = e && e.name ? ` (${e.name})` : "";
+      srcError({ar: m.ar + why, en: m.en + why});
     }
   }
 
@@ -271,6 +286,9 @@ function createBackend() {
     requestAnimationFrame(tick);
     if (stopped || !started || !video || video.readyState < 2) return;
     if (!video.requestVideoFrameCallback && video.currentTime !== lastCT) { lastCT = video.currentTime; markFrame(); }
+    // بعض المتصفحات (سفاري على الآيباد) لا تستدعي requestVideoFrameCallback لبث الكاميرا: البث يأتي
+    // بصورة جديدة دائماً، فتُقرأ صورة كل 40 م.ث على الأقل إن لم يصل نداء
+    else if (stream && performance.now() - lastMark > 40) markFrame();
     if (newFrame && !inflight) { newFrame = false; sendFrame(); }
   }
   requestAnimationFrame(tick);
