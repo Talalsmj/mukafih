@@ -227,7 +227,7 @@ canvas#radar{width:100%;height:220px;display:block;border-radius:12px;background
 input[type=range]{accent-color:var(--red)}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(30px);opacity:0;padding:10px 18px;font-size:13.5px;transition:.25s;z-index:20;border-radius:999px}
 .toast.on{opacity:1;transform:translateX(-50%)}
-.demo .seg[data-group=det],.demo [data-pane="det:yolo"],.demo [data-pane="det:external"]{display:none!important}
+.demo .seg[data-group=det] button[data-v=yolo],.demo [data-pane="det:yolo"],.web .seg[data-group=det],.web [data-pane="det:external"]{display:none!important}
 @media (max-width:1250px){main{grid-template-columns:1fr}.side{overflow:visible}body{overflow:auto}.app{height:auto}.stage{min-height:420px}}
 /* الآيباد بالطول والجوال: الشريط العلوي يلتف حتى لا تخرج الأزرار عن الشاشة */
 @media (max-width:1300px){header.top{height:auto;flex-wrap:wrap;row-gap:10px;padding:10px 14px}
@@ -426,7 +426,7 @@ const I18N = {
   urlHint:"كاميرا المسيّرة أو الهاتف: أي بث <code>rtsp://</code> أو <code>http://</code>. للهاتف يمكن استخدام تطبيق IP Webcam مثلاً، ويظهر الرابط في التطبيق منتهياً بـ <code>/video</code>. يجب أن يكون الجهازان على الشبكة نفسها.",
   builtinHint:"يعتمد على لون النار وتراقص اللهب واستمرارها عبر عدة صور متتالية. يظهر الجسم البرتقالي الثابت «مشتبهاً به» بخط متقطع ولا يُعتمد.",
   yoloHint:"يحتاج إلى <code>pip install ultralytics</code>. تُعتمد الفئات المسماة fire أو flame فقط.",
-  extHint:"يقرأ برنامج الكشف الخاص بالفريق الصورة من:<br><code>http://127.0.0.1:8090/cam.mjpg</code><br>ويرسل نتيجته بسطر واحد:<br><code>fire_link.send(w, h, [(x1, y1, x2, y2, conf), ...])</code><br>التفاصيل في ملف README.",
+  extHint:"يقرأ برنامج الكشف الخاص بالفريق الصورة من:<br><code>http://{host}/cam.mjpg</code><br>ويرسل نتيجته بسطر واحد:<br><code>fire_link.send(w, h, [(x1, y1, x2, y2, conf), ...])</code><br>الشرح في أول ملف fire_link.py.",
   rangeHint:"عند الاختبار على الطاولة والكاميرا أفقية استخدم «من حجم النار». أما في الطيران فتُحسب المسافة من الارتفاع والميلان (ميلان كاميرا المسيّرة في الوثيقة 30°).",
   detKinds:{builtin:"الكاشف المدمج",yolo:"نموذج YOLO",external:"كاشف خارجي (fire_link)"},
   still:"ثابت",right:"↻ يميناً",left:"↺ يساراً",fwdW:"↑ للأمام",backW:"↓ للخلف",up:"صعود",down:"نزول",
@@ -455,7 +455,7 @@ const I18N = {
   urlHint:"Drone or phone camera: any <code>rtsp://</code> or <code>http://</code> stream. For a phone, e.g. the IP Webcam app; the URL is shown in the app and ends in <code>/video</code>. Both devices on the same network.",
   builtinHint:"Uses fire colour + flame flicker + persistence over several frames. A still orange object shows as a dashed “suspect” and is not used.",
   yoloHint:"Needs <code>pip install ultralytics</code>. Only classes named fire or flame are used.",
-  extHint:"The team's detector reads the image from:<br><code>http://127.0.0.1:8090/cam.mjpg</code><br>and sends its result with one line:<br><code>fire_link.send(w, h, [(x1, y1, x2, y2, conf), ...])</code><br>Details in the README.",
+  extHint:"The team's detector reads the image from:<br><code>http://{host}/cam.mjpg</code><br>and sends its result with one line:<br><code>fire_link.send(w, h, [(x1, y1, x2, y2, conf), ...])</code><br>See the top of fire_link.py.",
   rangeHint:"On a table with a level camera: use “From fire size”. In flight the range comes from height and tilt (the spec's drone camera tilt is 30°).",
   detKinds:{builtin:"Built-in detector",yolo:"YOLO model",external:"External detector (fire_link)"},
   still:"hold",right:"↻ right",left:"↺ left",fwdW:"↑ forward",backW:"↓ back",up:"up",down:"down",
@@ -482,7 +482,7 @@ function applyLang(){
   document.documentElement.lang = lang; document.documentElement.dir = lang==="ar" ? "rtl" : "ltr";
   document.title = t("title"); $("langBtn").textContent = t("langBtn");
   document.querySelectorAll("[data-i]").forEach(e => e.textContent = t(e.dataset.i));
-  document.querySelectorAll("[data-ih]").forEach(e => e.innerHTML = t(e.dataset.ih));
+  document.querySelectorAll("[data-ih]").forEach(e => e.innerHTML = t(e.dataset.ih).replace("{host}", location.host));
   document.querySelectorAll("[data-it]").forEach(e => e.title = t(e.dataset.it));
   buildSteps(); if (T) onTelemetry(); if (document.body.classList.contains("open")) { loadCams(false); loadVids(); }
 }
